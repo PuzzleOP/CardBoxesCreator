@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Kutija | Factory meeting and private pilot</title>
+<style>
+*{box-sizing:border-box}
+@page{size:A4;margin:0}
+:root{--orange:#e7470e;--ink:#17191d;--gray:#555c68;--line:#d6d9df;--yellow:#ffcb33}
+body{background:#e5e7eb;color:var(--ink);margin:0;font:11.2pt/1.42 'Segoe UI',Arial,sans-serif;-webkit-print-color-adjust:exact}
+article{background:white;position:relative;break-after:page;width:210mm;height:297mm;padding:14mm 16mm 16mm;margin:12px auto}
+article:last-child{break-after:auto}
+@media print{article{margin:0}}
+header,footer{display:flex;align-items:center;justify-content:space-between;color:var(--gray);font-weight:600;font-size:9.6pt}
+header{border-bottom:1px solid var(--line);padding-bottom:11px;margin-bottom:24px}
+header span{display:flex;align-items:center;gap:10px}
+header b{color:var(--ink);font-size:16pt;font-weight:800;letter-spacing:-.7pt;line-height:1.1}
+header svg{width:29px;height:25px;fill:var(--orange)}
+footer{position:absolute;bottom:11mm;left:16mm;right:16mm;font-size:9pt;padding-top:10px;border-top:1px solid var(--line)}
+h1,h2,h3,p,blockquote{margin:0}
+h1{font-size:29pt;letter-spacing:-1.35pt;line-height:1.07;margin-bottom:13px}
+h2{font-size:15pt;letter-spacing:-.45pt;margin:22px 0 6px;line-height:1.25}
+h3{font-size:11.5pt;margin:11px 0 4px;line-height:1.3}
+p+p{margin-top:9px}
+.lead{color:#424855;font-size:12.3pt;line-height:1.41;margin-bottom:19px}
+small,.small{font-size:9.7pt;line-height:1.42;color:#505868}
+a{color:#a6370e;font-weight:600;text-underline-offset:2px}
+.hero{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:15px}
+.hero>div{width:56%}
+.hero h1{font-size:33pt}
+.hero img{width:44%;height:auto}
+.hero p{margin:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:23px}
+.call,blockquote{padding:15px 17px;background:#fff3c8;border-left:4px solid var(--yellow);margin:17px 0}
+.call h2,blockquote h2{margin:0 0 7px}
+blockquote{font-size:12.4pt;line-height:1.42;font-weight:550}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:10.4pt;text-align:left;font-variant-numeric:tabular-nums}
+tr{border-bottom:1px solid var(--line)}
+th{color:#424854;background:#eef1f5;font-size:9.7pt}
+td,th{vertical-align:top;padding:8px 10px}
+td:first-child{font-weight:650}
+.num td,.num th{text-align:right;padding:6px 11px}
+.num td:first-child,.num th:first-child{text-align:left;width:52%}
+.em{background:#fff0b8;font-weight:700}
+.letter{color:var(--orange);font-weight:750}
+.step{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.step>span{font-size:17pt;font-weight:700;color:var(--orange);min-width:33px;line-height:1.05}
+.step p{color:#464c56;font-size:10.7pt}
+.step h3{margin:0 0 5px}
+.trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.trio>div{border-top:2px solid var(--orange);padding-top:9px}
+.trio b{display:block;font-size:21pt;line-height:1.12;letter-spacing:-.75pt;margin-bottom:5px}
+.trio p{font-size:10.1pt;color:var(--gray)}
+.flow td:first-child{width:20%}
+.flow td{padding:8px;line-height:1.35}
+article:nth-of-type(3) .lead{margin-bottom:3px}
+article:nth-of-type(3) .grid{font-size:10.6pt}
+article:nth-of-type(3) .call,article:nth-of-type(4) .call,article:nth-of-type(5) .call{padding:11px 14px;font-size:10.6pt;margin:14px 0}
+article:nth-of-type(4) .num td{padding:5px 10px}
+article:nth-of-type(5) .flow{font-size:10.1pt}
+article:nth-of-type(5) .trio{margin:12px 0}
+article:nth-of-type(6) .lines{height:49px;margin:3px 0 11px}
+article:nth-of-type(6) .lines,article:nth-of-type(7) .lines{background-size:100% 24px}
+article:nth-of-type(7) .lines{margin:3px 0 6px;height:49px}
+.lines{height:62px;background:repeating-linear-gradient(0deg,#b6bbc2 0px,#b6bbc2 1px,white 1px,white 30px);margin:5px 0 15px}
+.log td{height:53px;border-right:1px solid var(--line)}
+.log td:first-child{border-left:1px solid var(--line)}
+.log th{font-size:9pt}
+.log,.cases{font-size:10pt}
+.cases td{padding:7px 8px}
+.cases td:first-child{white-space:nowrap}
+.cases td:last-child{text-align:center}
+.blank{display:inline-block;border:1px solid #9298a2;width:12px;height:12px;vertical-align:middle;margin-right:3px}
+</style>
+<body>
+<article data-label="Decision brief">
+<div class="hero">
+<div>
+<h1>Can the factory quote from one page?</h1>
+<p class="lead">Start with pastry shops that reorder a familiar cake box. First, see whether the estimator can price an old job from the new request alone.</p>
+</div>
+<img id="example" src="cover.webp" alt="Illustrative yellow mailer showing lid, front and right face in the offline editor">
+</div>
+<div class="grid">
+<div><h2>Why cake boxes first</h2>
+<p>A board can fit while the decorations hit the lid. That gives the preview a specific job. A buyer can check the height, place a logo and show the front message before discussing board or print.</p></div>
+<div><h2>Keep the test narrow</h2>
+<p>Choose one construction the factory already runs. Start with a plain lid and one print treatment. If that requires new tooling or food suitability is unresolved, switch to a proven shipping box.</p></div>
+</div>
+<h2>What the evidence supports</h2>
+<p><b>From your brief.</b> The family business makes cake and pizza boxes. Ten possible buyers were identified. None has confirmed demand. There is no agreement on prices, minimums, commission, production slots or a partnership.</p>
+<p><b>From public supplier pages.</b> <a href="https://www.transpack.mk/">Transpack</a> markets custom cake packaging in North Macedonia. Serbia’s <a href="https://transportbox.rs/kutija-po-meri/">Transport Box</a> takes internal dimensions and quantity alongside an indicative sketch. These examples show alternatives. They say nothing about buyer preference or response times.</p>
+<p><b>Hypothesis.</b> A pastry shop will prefer this route if it gets a usable delivered price with fewer calls. Check that against its usual supplier. Use pizza as a comparison for a simple lid and shipping for a job where weight matters more than graphics.</p>
+<blockquote lang="mk">„Може ли да пробаме со три стари барања за понуда, без имиња и податоци за клиентите? Јас ќе ги внесам во Кутија, а вие кажете ми дали од ова што го гледате можете да пресметате цена и што уште ви недостига. Ако за две од трите не треба дополнителен разговор, да пробаме еден месец со мал број клиенти.“</blockquote>
+<p class="small">The mailer above is an editor example. The working name, domain and brand rights remain unverified. All tests and commercial terms in this pack are proposals.</p>
+</article>
+
+<article data-label="Factory conversation">
+<h1>Five questions before more software</h1>
+<p class="lead">Bring one anonymised job sheet, a physical sample and its cutting template to the table. Write down who owns each decision.</p>
+<div class="step"><span>01</span><div><h3>Which existing box can we offer repeatedly without new tooling?</h3><p>Record its code, internal measurement order, usable dimensions, tolerances, available board, minimum runs and exceptions. Ask for one sample and the current template.</p></div></div>
+<div class="step"><span>02</span><div><h3>What must you know before you can give a delivered price?</h3><p>Mark every field on a real request as essential, optional or safe for the estimator to recommend. Include destination, date, product fit, print method and intended food contact.</p></div></div>
+<div class="step"><span>03</span><div><h3>What did the last comparable first run and reorder actually cost?</h3><p>Separate board and waste, time, setup, tooling, ink, packing, freight and collection fees. Identify exactly which costs disappear on a repeat and which quantity changes the price.</p></div></div>
+<div class="step"><span>04</span><div><h3>Who checks the artwork, approves feasibility and commits to a date?</h3><p>Agree on allowed files, print areas, folds, clearance, food suitability and proof sign-off. Name the person who can offer an alternative or decline a job and the backup when they are away.</p></div></div>
+<div class="step"><span>05</span><div><h3>Who owns the customer and pays for a problem?</h3><p>Settle invoicing, collections, delivery, defects and refunds. Define new versus existing customers, eligible repeats, cancellations, commission exclusions and a monthly reconciliation record.</p></div></div>
+<h2>Reasons to stop or change direction</h2>
+<table class="flow"><thead><tr><th>Risk</th><th>Early signal</th><th>Decision</th></tr></thead><tbody>
+<tr><td>Little value</td><td>Buyers still call. Staff retype the same fields.</td><td>Compare with a short plain form. Keep 3D optional for repeat requests.</td></tr>
+<tr><td>Bad fit</td><td>A proof conflicts with the preview or a board will not fit.</td><td>Pause that model. Require a physical fit check and an approved template.</td></tr>
+<tr><td>Thin returns</td><td>Setup, freight or support consumes the margin.</td><td>Reprice, change the run size or decline. Track both partners separately.</td></tr>
+<tr><td>Lost trust</td><td>Dates slip or a repeat has disputed attribution.</td><td>Limit intake to available capacity. Resolve ownership before the next referral.</td></tr>
+</tbody></table>
+</article>
+
+<article data-label="Product and operations">
+<h1>A request the estimator can use</h1>
+<p class="lead">Keep six-sided editing. Give the estimator one version to review and track the queue manually until the test shows where staff lose time.</p>
+<div class="grid">
+<div><h2>Original prototype</h2><p>The HTML inside <b>Kutija.py</b> has five presets, local PNG/JPEG previews, per-face layouts, rotation and zoom. Refresh cleared the design. Print listed filenames. One field mixed product, town and date.</p></div>
+<div><h2>Offline version delivered</h2><p>The new editor adds a flat view, a measuring diagram, category prompts, material advice requests, local backup and six printed views. No account is needed. Nothing goes to the factory automatically.</p></div>
+</div>
+<h2>Proposed handoff for an agreed private test</h2>
+<table class="flow"><thead><tr><th>Stage</th><th>Buyer and Kutija</th><th>Factory</th></tr></thead><tbody>
+<tr><td>1 &nbsp; Specify</td><td>Start blank. Choose a model. Measure the packed product and clearance. Enter internal millimetres, quantity and use.</td><td>Supply confirmed options. Flag unfamiliar shapes for human review. Treat the rectangular preview as approximate.</td></tr>
+<tr><td>2 &nbsp; Design</td><td>Inspect all faces in 3D. Check narrow edges flat. Set material preference, print, pickup or town and requested date.</td><td>Check folds, print limits, original art, board and intended use. Resolve food contact and clearance explicitly.</td></tr>
+<tr><td>3 &nbsp; Review</td><td>Correct errors. Save the PDF and the matching version. Share only after an explicit decision through an agreed channel.</td><td>Log ID, version, owner, due date, files by face and open questions. Return one correction list, offer a substitute, decline or price.</td></tr>
+<tr><td>4 &nbsp; Quote</td><td>Accept or reject the dated quote. Keep that decision separate from approval of the final print proof.</td><td>Show MKD unit and total prices, setup, tooling, freight, tax, validity and lead time. Issue the proof on the factory template.</td></tr>
+<tr><td>5 &nbsp; Repeat</td><td>Copy the agreed design to a fresh request. Reference the original, change quantity and set a new date.</td><td>Preserve the approved files. Recheck stock, price and schedule. Require a fresh proof after structural or artwork changes.</td></tr>
+</tbody></table>
+<div class="call"><b>Smallest next change.</b> Add a factory-confirmed model code and only the missing fields revealed by the replays. Keep manual pricing. Defer accounts, checkout and instant quotes until costs, minimums and exception rules are verified.</div>
+<p class="small">Before transferring real data, agree who may see artwork, where originals and contact details live, and when each copy is deleted. Browser storage can be cleared or shared. Keep approved records separately.</p>
+</article>
+
+<article data-label="Illustrative economics">
+<h1>What each partner keeps</h1>
+<p class="lead">All figures below are invented assumptions in MKD, excluding tax. Replace them with job sheets before discussing a commission. Use the separate calculator to change the inputs.</p>
+<p>Assume 500 boxes at 36 MKD each, paid in full. The factory invoices the buyer. Freight of 600 is recovered at cost. There is no separate buyer charge for setup or tooling. An illustrative 8% commission applies to collected product revenue on both jobs.</p>
+<h2>First run and unchanged repeat</h2>
+<table class="num"><thead><tr><th>Item in MKD</th><th>First run</th><th>Repeat</th></tr></thead><tbody>
+<tr><td>Collected product revenue</td><td>18,000</td><td>18,000</td></tr>
+<tr><td>Freight collected</td><td>600</td><td>600</td></tr>
+<tr><td>Variable costs at 19 per box</td><td>9,500</td><td>9,500</td></tr>
+<tr><td>Setup for each run</td><td>1,200</td><td>1,200</td></tr>
+<tr><td>New tooling</td><td>2,200</td><td>0</td></tr>
+<tr><td>Freight paid</td><td>600</td><td>600</td></tr>
+<tr><td>Commission paid to Kutija</td><td>1,440</td><td>1,440</td></tr>
+<tr class="em"><td>Factory contribution</td><td>3,660</td><td>5,860</td></tr>
+<tr><td>Kutija acquisition and support</td><td>800 + 400</td><td>0 + 200</td></tr>
+<tr class="em"><td>Kutija contribution</td><td>240</td><td>1,240</td></tr>
+</tbody></table>
+<p class="small" style="margin-top:10px">The 19 MKD per box comprises board 9, waste 1, labour 2, machine time 2, print 3, packing 1 and fees 1. Count labour once. Commission leaves the factory and enters Kutija once. Contribution is before general overhead and income taxes.</p>
+<div class="grid">
+<div><h2>Where it fails</h2><p>At 100 boxes with the same rates, the factory keeps 3,600 − 1,900 − 1,200 − 2,200 − 288 = <b>−1,988 MKD</b>. Kutija keeps 288 − 1,200 = <b>−912 MKD</b>. Even at 500, another 240 MKD of support erases Kutija’s first-run contribution.</p></div>
+<div><h2>What to negotiate</h2><p>Try referral commission first. Reconcile eligible paid product amounts monthly, net of refunds. Exclude tax, freight, setup and tooling in this proposal. If repeats earn zero commission, 200 MKD of repeat support becomes a loss. Agree who pays for it.</p></div>
+</div>
+<div class="call"><b>Check the incentive.</b> At 500 boxes the site needs at least 1,200 MKD to cover its direct costs. The factory has 5,100 before commission. Both need room for overhead. Verify three real jobs before agreeing on a rate or taking on resale, collections and returns.</div>
+</article>
+<article data-label="30-day private pilot">
+<h1>Thirty days to test the handoff</h1>
+<p class="lead">Begin only by agreement, after the estimator can price at least two of three old requests without asking the buyer another question.</p>
+<table class="flow"><thead><tr><th>When</th><th>Owner and task</th><th>Evidence to keep</th></tr></thead><tbody>
+<tr><td>Days 1–3</td><td>Agree on one model, production limits, roles, capacity, file handling and exceptions.</td><td>Approved model sheet and a definition of a critical omission.</td></tr>
+<tr><td>Days 4–7</td><td>Kutija runs two cases per category. Check edge printing, size errors and saved copies.</td><td>Ten comparisons. Correct any lost detail or unintended action before buyer tests.</td></tr>
+<tr><td>Days 8–14</td><td>Observe ten buyers on real phones. Ask what happens next and how their usual process differs.</td><td>Time, help requested, comprehension, device and the point where they would call.</td></tr>
+<tr><td>Days 15–22</td><td>Estimator scores ten eligible drafts unaided. Log exceptions separately. Compare new cases with matched prior jobs.</td><td>Quote readiness, missing fields, active minutes, follow-ups and elapsed time to a delivered price.</td></tr>
+<tr><td>Days 23–27</td><td>Reconcile three jobs, including a repeat if possible. Include failed leads, time, tooling and freight.</td><td>Contribution for each partner, buyer decisions, reasons for losses and any genuine repeats.</td></tr>
+<tr><td>Days 28–30</td><td>Review misses together. Extend observation if the sample is too small.</td><td>Continue privately, revise one part of the form and retest, or stop the offer.</td></tr>
+</tbody></table>
+<h2>Proposed thresholds</h2>
+<div class="trio">
+<div><b>8 / 10</b><p>Finish unaided within ten minutes. At least 9 of 10 know feasibility, price and timing still require confirmation.</p></div>
+<div><b>10 / 10</b><p>Scripted summaries preserve the brief with zero accidental sends. At least 8 of 10 eligible drafts are ready to price.</p></div>
+<div><b>20% less</b><p>Median active estimating time, with no rise in critical omissions. Fewer than five comparable new cases is inconclusive.</p></div>
+</div>
+<p><b>Measure consistently.</b> Match structure, print complexity and quantity band. Time reading, clarification work and calculation through a price decision. Exclude waiting. Report the baseline and new medians, then divide the difference by the baseline median.</p>
+<div class="call"><b>Do not expand on usability alone.</b> Look for accepted quotes, collected revenue and profitable repeats. If the replenishment cycle extends beyond day 30, record repeat demand as unknown.</div>
+</article>
+<article data-label="Meeting worksheet">
+<h1>Three old jobs, one fair test</h1>
+<p class="lead">Remove identifying information. Recreate only what the buyer initially supplied. Hide the final quote and later answers. Use a cleared design for each job.</p>
+<h2>How to score each replay</h2>
+<p>Hand the estimator the draft without an explanation. Ask them to mark the first missing fact, count the questions and time the active work. A job passes if they can issue a price without another customer answer. A later artwork proof is still required.</p>
+<p>Use an alternative estimator if the original person remembers the answer. Mark unavailable original times as unknown. Compare the initial and final job sheets after the blind assessment.</p>
+<table class="log"><thead><tr><th style="width:18%">Old job / ID</th><th style="width:13%">Ready?<br>Yes / no</th><th style="width:18%">Active min<br>old / new</th><th style="width:18%">Questions<br>old / new</th><th>Missing facts / critical error</th></tr></thead><tbody>
+<tr><td>Pizza</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Cake</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Shipping</td><td></td><td></td><td></td><td></td></tr>
+</tbody></table>
+<div class="call"><b>Ready to price &nbsp; ____ / 3</b> &nbsp;&nbsp; If fewer than two pass, fix the largest repeated omission and replay the jobs. Otherwise discuss a private trial. No commitment is implied.</div>
+<h2>Factory decisions to record</h2>
+<h3>Model code, internal size limits, board, quantity and print boundaries</h3>
+<div class="lines"></div>
+<h3>Question to add, omit or leave to the estimator</h3>
+<div class="lines"></div>
+<h3>Owner, next decision date and unresolved commercial terms</h3>
+<div class="lines"></div>
+<p class="small">A critical omission could change the price, fit, intended use, delivery commitment or production decision. Record unsupported jobs separately. The replay tests information quality. Demand remains unproven.</p>
+</article>
+<article data-label="Pilot worksheet">
+<h1>Ten checks before a buyer test</h1>
+<p class="lead">Use synthetic examples. For each case, compare the on-screen design, saved version and printout. A pass requires all requested details and no accidental submission.</p>
+<table class="cases"><thead><tr><th>Case</th><th>Change to try</th><th>Expected result</th><th>Pass</th></tr></thead><tbody>
+<tr><td>01 &nbsp; Pizza</td><td>320 × 320 × 40 mm. Add a lid logo and a short front message.</td><td>Flat view shows the narrow edge. Both prints stay on the right faces.</td><td>□</td></tr>
+<tr><td>02 &nbsp; Pizza</td><td>Enter the diameter and lid clearance. Request hot food review.</td><td>Diameter, clearance and contact question reach the estimator.</td><td>□</td></tr>
+<tr><td>03 &nbsp; Cake</td><td>300 × 300 × 180 mm, 100 pieces. Add 30 mm in height.</td><td>210 mm high. Lid logo and “Чувајте на ладно” remain in place.</td><td>□</td></tr>
+<tr><td>04 &nbsp; Cake</td><td>Add a base size and a window request. Ask for material advice.</td><td>Recommendation and window stay open for manual confirmation.</td><td>□</td></tr>
+<tr><td>05 &nbsp; Shipping</td><td>Enter packed weight, padding and wet transport conditions.</td><td>All three details survive reload. Check the bottom and back.</td><td>□</td></tr>
+<tr><td>06 &nbsp; Shipping</td><td>Copy a saved design. Change quantity from 100 to 500.</td><td>New ID, source retained, date reset and no price assumed.</td><td>□</td></tr>
+<tr><td>07 &nbsp; Retail</td><td>Add text on the left and a JPEG on the right. Move them independently.</td><td>Labels, filename and relative positions match the printout.</td><td>□</td></tr>
+<tr><td>08 &nbsp; Retail</td><td>Change the box, lid and scene colours. Request an insert.</td><td>Box and lid colours plus insert appear. Scene colour is absent.</td><td>□</td></tr>
+<tr><td>09 &nbsp; Custom</td><td>Try zero width and a fractional quantity. Then correct both.</td><td>Invalid values block review. Corrected numbers carry through.</td><td>□</td></tr>
+<tr><td>10 &nbsp; Custom</td><td>Describe an unusual tall shape. Choose pickup and a date.</td><td>Manual review, shape note, pickup and date are explicit.</td><td>□</td></tr>
+</tbody></table>
+<h2>Buyer observation &nbsp; / &nbsp; copy once per person</h2>
+<p>Anonymous ID ________ &nbsp; Device ___________________ &nbsp; Task ______ &nbsp; Minutes ______</p>
+<p>Unaided &nbsp; □ Yes &nbsp; □ No &nbsp;&nbsp;&nbsp; Understands factory confirmation &nbsp; □ Yes &nbsp; □ No</p>
+<h3>Where did they pause, and what would they usually do instead?</h3>
+<div class="lines"></div>
+<p class="small">These checks are proposed. No factory trial or buyer sessions have taken place.</p>
+</article>
+<script>
+const pages=document.querySelectorAll('article')
+for(const [i,page] of pages.entries()){
+ const top=document.createElement('header')
+ top.innerHTML='<span><svg viewBox="0 0 48 40"><path d="M5 7 24 1l19 6-19 7zM5 9l18 7-5 5L0 14zm38 0-18 7 5 5 18-7zM5 18l13.6 5.3L23 19v20L4 32zm38 0-13.6 5.3L25 19v20l19-7z"/></svg><b>Кутија</b></span><span>'+page.dataset.label+'</span>'
+ const bottom=document.createElement('footer')
+ bottom.innerHTML='<span>Kutija &nbsp; / &nbsp; Private discussion draft</span><span>'+String(i+1).padStart(2,'0')+' &nbsp; / &nbsp; 0'+pages.length+'</span>'
+ page.prepend(top);page.append(bottom)
+}
+</script>
+</body>
+</html>

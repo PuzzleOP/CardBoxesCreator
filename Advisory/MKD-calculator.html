@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Kutija | MKD job calculator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f7;color:#19191d;font:16px/1.45 'Segoe UI',Arial,sans-serif}
+main{max-width:1150px;margin:auto;padding:32px}
+header,.flex,.choices{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:18px;border-bottom:1px solid #cdd1d9}
+header strong{font-size:22px;font-weight:800;letter-spacing:-.8px}
+b.brand{color:#e74811}
+h1{letter-spacing:-.05em;line-height:1.08;font-size:clamp(32px,4.3vw,55px);margin:28px 0 12px}
+h2{font-size:20px;letter-spacing:-.55px;margin:0 0 13px}
+p{margin:8px 0 16px;color:#505461;max-width:86ch}
+button,input{font:inherit;background:white;color:inherit;border:1px solid #c9cdd5;border-radius:7px;padding:7px 12px}
+button{font-weight:600;font-size:14px;cursor:pointer}
+button:hover,button.chosen{background:#222;color:white;border-color:#222}
+button.print{background:#eb4a13;color:white;border-color:#eb4a13}
+input{width:98px;text-align:right;min-width:0;padding:6px 9px;font-weight:600;font-variant-numeric:tabular-nums}
+input:invalid{border:2px solid #b73413}
+.layout{display:grid;grid-template-columns:1fr 1.45fr;gap:22px;align-items:start;margin-top:25px}
+section,aside{background:white;border-radius:15px;padding:24px;border:1px solid #e0e2e8}
+aside{position:sticky;top:10px}
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;font-size:14px}
+hr{border:0;border-top:1px solid #d9dbe0;margin:20px 0}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid #e0e1e6;padding:8px 6px}
+th:first-child,td:first-child{text-align:left;width:52%}
+th{font-size:13px;color:#545866}
+.result td{background:#fff2bc;font-weight:700;border:0;padding-block:11px}
+td.loss,#error{color:#a32a0c;font-weight:700}
+small{font-size:13px;display:block;color:#555b65}
+#insight{border-left:3px solid #fd551d;padding:0 12px;font-weight:600;margin:18px 0}
+.choices{margin:10px 0}
+@media(max-width:820px){main{padding:16px}.layout{grid-template-columns:1fr}section,aside{padding:15px}aside{position:static}td,th{font-size:13px;padding:7px 3px}input{font-size:16px}}
+@media print{@page{size:A4;margin:12mm}*{print-color-adjust:exact}body{background:white;font-size:10pt}main{padding:0}header{padding:0}h1{font-size:25pt;margin:12px 0 0}h2{font-size:12pt;margin:4px 0 6px}button,.choices{display:none}.layout{grid-template-columns:40% 1fr;margin-top:12px;gap:12px}section,aside{padding:8px;position:static}label,td,th,small{font-size:9pt}td,th{padding:6px 3px}input{width:68px;font-size:9pt;border:0;padding:1px}hr{margin:11px 0}label{margin:5px 0}p{margin:5px 0}}
+</style></head>
+<body><main>
+<header><strong><b class="brand">Кутија</b> &nbsp; / &nbsp; Factory meeting</strong><div class="flex"><button id="reset">Reset assumptions</button><button class="print" onclick="window.print()">Print / PDF</button></div></header>
+<h1>Can both partners cover their costs?</h1>
+<p>Compare a first job with a repeat that uses the same tooling. Every value is an illustrative assumption in MKD, excluding tax. Replace the figures with actual costs. This private worksheet never sets buyer prices.</p>
+<div class="layout">
+<section><h2>Order assumptions</h2>
+<div id="order"></div><div class="choices" id="choices"></div>
+<small>These quantities test sensitivity. The factory must check feasible runs and price breaks.</small>
+<hr><h2>Factory cost per box</h2><div id="per"></div>
+<small>Keep labour separate from machine time. Omit any cost already included in another rate.</small>
+<hr><h2>Factory cost per job</h2><div id="job"></div>
+<hr><h2>Kutija cost per job</h2><div id="site"></div>
+<small>Include the time spent on enquiries that never convert in acquisition cost per win.</small>
+</section>
+<aside><h2 id="title">Contribution per job</h2>
+<p role="alert" id="error"></p>
+<div id="results" aria-live="polite"><table><thead><tr><th>MKD</th><th>First</th><th>Repeat</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="insight"></div>
+<small id="limits"></small></div>
+<hr>
+<h2>How to read the figures</h2>
+<p>The factory collects the product amount and freight. Commission applies only to the product amount after refunds. The example assumes no separate setup or tooling charge to the buyer.</p>
+<p>Both jobs incur setup. The repeat reuses the tool, incurs no new acquisition cost and pays the repeat commission shown. Set it to zero to test a first-order-only deal.</p>
+<small>Contribution excludes general overhead and income taxes. The two partners share one commission transfer. Editing these fields only changes this open page. Print to retain a scenario.</small>
+</aside></div></main>
+<script>
+const $=id=>document.getElementById(id)
+const sets={
+  order:[['q','Boxes',500],['price','Product price per box',36],['refund','Product refunds per job',0],['charge','Freight billed',600],['rate','First commission (%)',8],['repeat','Repeat commission (%)',8]],
+  per:[['board','Board',9],['waste','Waste',1],['labour','Labour',2],['machine','Machine time',2],['print','Printing',3],['pack','Packing',1],['fees','Collection fees',1]],
+  job:[['setup','Setup for each run',1200],['tool','Tooling for first run',2200],['freight','Freight paid',600]],
+  site:[['acq','Acquisition per new customer',800],['help','Support for first run',400],['again','Support for repeat',200]]
+}
+const inputs=[]
+for(const [section,fields] of Object.entries(sets))for(const [id,name,value] of fields){
+  const l=document.createElement('label'),input=document.createElement('input')
+  input.type='number';input.id=id;input.required=true;input.defaultValue=value;input.min=id==='q'?1:0
+  input.step=id==='q'?1:.01;input.max=['rate','repeat'].includes(id)?100:id==='q'?1000000:10000000
+  input.oninput=render;l.textContent=name;l.append(input);$(section).append(l);inputs.push(input)
+}
+for(const n of [25,50,100,500,1000]){
+  const b=document.createElement('button');b.textContent=n;b.onclick=()=>{$('q').value=n;render()};$('choices').append(b)
+}
+$('reset').onclick=()=>{inputs.forEach(i=>i.value=i.defaultValue);render()}
+const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:2})
+function render(){
+ const v=Object.fromEntries(inputs.map(i=>[i.id,i.valueAsNumber]))
+ const {q,price,refund,rate,repeat,charge,freight,tool,setup,acq,help,again}=v
+ for(const b of $('choices').children)b.classList.toggle('chosen',+b.textContent===q)
+ const bad=inputs.some(i=>!i.validity.valid)
+ const net=q*price-refund
+ $('results').hidden=bad||net<0
+ $('error').textContent=bad?'Complete each field with a nonnegative amount. Use whole boxes and commission from 0 to 100%.':net<0?'Refunds cannot exceed product revenue.':''
+ if($('results').hidden){$('title').textContent='Check assumptions';return}
+ $('title').textContent='Contribution for '+fmt(q)+' boxes'
+ const variable=sets.per.reduce((sum,[k])=>sum+v[k],0)
+ const commissions=[rate,repeat].map(r=>Math.round(net*r)/100)
+ const factory=[0,1].map(i=>net+charge-freight-variable*q-setup-(i?0:tool)-commissions[i])
+ const site=[commissions[0]-acq-help,commissions[1]-again]
+ const row=(label,a,b=a,strong=false)=>{
+   const tr=document.createElement('tr');if(strong)tr.className='result'
+   for(const x of [label,a,b]){
+    const td=document.createElement('td')
+    td.textContent=typeof x==='number'?fmt(Math.round((x+Number.EPSILON)*100)/100):x
+    if(strong&&x<-.004)td.className='loss'
+    tr.append(td)
+   }
+   $('rows').append(tr)
+ }
+ $('rows').replaceChildren()
+ row('Product after refunds',net)
+ row('Freight billed',charge)
+ row('Variable costs ('+fmt(variable)+' each)',variable*q)
+ row('Setup',setup);row('New tooling',tool,0);row('Freight paid',freight)
+ row('Commission paid',...commissions)
+ row('Factory contribution',...factory,true)
+ row('Commission received',...commissions)
+ row('Acquisition',acq,0);row('Support',help,again)
+ row('Kutija contribution',...site,true)
+ row('Combined contribution',factory[0]+site[0],factory[1]+site[1])
+ const verdict=i=>Math.min(factory[i],site[i])>.004?'both positive':Math.min(factory[i],site[i])<-.004?'at least one loss':'at least one breaks even'
+ $('insight').textContent='First job — '+verdict(0)+'. Repeat — '+verdict(1)+'.'
+ $('limits').textContent='At this quantity, the first job needs at least '+fmt(acq+help)+' MKD of commission to cover Kutija’s costs. The factory has '+fmt(net+charge-freight-variable*q-setup-tool)+' MKD before commission.'
+}
+render()
+</script></body></html>

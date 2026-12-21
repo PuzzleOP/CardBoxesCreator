@@ -1,0 +1,161 @@
+{
+  "kutija": 2,
+  "design": {
+    "title": "Пример · Торта",
+    "id": "DECA0001",
+    "version": 1,
+    "model": 2,
+    "dims": [
+      300,
+      300,
+      210
+    ],
+    "qty": 100,
+    "base": "#fce6db",
+    "scene": "#f3f5f8",
+    "faces": [
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "sonne",
+        "filename": "Sonne.png",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#762d30",
+        "message": "Чувајте на ладно",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 81
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      }
+    ],
+    "board": 0,
+    "delivery": 1,
+    "questions": [
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "Кружна подлога Ø 280 мм",
+        "195 мм со подлогата",
+        "Без прозорец и рачка. Тортата е на подлога."
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        ""
+      ]
+    ],
+    "product": "Торта со декорации",
+    "printing": "Лого на капакот, порака на предната страна.",
+    "town": "Битола",
+    "date": "",
+    "reference": "",
+    "notes": "Дали 15 мм над декорациите се доволни за превоз? Проверете го и просторот околу подлогата."
+  }
+}

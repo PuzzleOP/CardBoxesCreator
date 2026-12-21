@@ -1,0 +1,10 @@
+// Build the portable file without a package manager or a server.
+const fs = require('node:fs')
+const path = require('node:path')
+const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8')
+const js = ['ui.js','renderer.js','folds.js','assembly.js','constructions.js','storage.js','layers.js','editor.js','request.js'].map(read).join('\n')
+const html = read('shell.html')
+  .replace('/*STYLE*/', () => read('editor.css'))
+  .replace('/*SCRIPT*/', () => js)
+  .replace('__SONNE__', fs.readFileSync(path.join(__dirname,'sonne.png')).toString('base64'))
+fs.writeFileSync(path.join(__dirname, '../index.html'), html)
