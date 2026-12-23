@@ -1,0 +1,161 @@
+{
+  "kutija": 2,
+  "design": {
+    "title": "Example · Pizza",
+    "id": "EECA0002",
+    "version": 1,
+    "model": 1,
+    "dims": [
+      320,
+      320,
+      40
+    ],
+    "qty": 500,
+    "base": "#ef6551",
+    "scene": "#f3f5f8",
+    "faces": [
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "Enjoy!",
+        "text": {
+          "x": 50,
+          "y": 80,
+          "size": 82
+        },
+        "logo": {
+          "x": 50,
+          "y": 31,
+          "size": 50
+        },
+        "image": "sun",
+        "filename": "Sun.png",
+        "checks": true
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "Fresh from the oven",
+        "text": {
+          "x": 50,
+          "y": 57,
+          "size": 63
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      }
+    ],
+    "board": 0,
+    "delivery": 2,
+    "questions": [
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "300 mm",
+        "The pizza is about 30 mm high. Please check lid clearance.",
+        "Hot food and grease in direct contact with the base."
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        ""
+      ]
+    ],
+    "product": "Takeout pizza",
+    "printing": "One ink on the lid and front edge.",
+    "town": "",
+    "date": "",
+    "reference": "",
+    "notes": "Please check the vents and recommend a suitable board."
+  }
+}

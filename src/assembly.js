@@ -24,11 +24,13 @@ function advancePose(){
   redraw()
 }
 function showSheet(){
-  if(net)return
-  if(!flat)saveOrbit()
+  stopSpin()
+  if(net&&pose.sheet===1)return
+  if(!net&&!flat)saveOrbit()
   flat=false;net=true;resetZoom();animateAssembly()
 }
 function leaveSheet(){
+  if(inside)opened=true
   net=false;zoom=orbit.zoom;pan={x:orbit.x,y:orbit.y};direct=orbit.direct
   animateAssembly()
 }
@@ -89,9 +91,9 @@ function paperPath(part,k){
 }
 function paperFill(p,w,h,inside,sheet){
   const {i,m,owner,tag}=p
-  const liner=state.board===2?'#f6f1e7':'#cea16d'
+  const lining=baseColor(true)
   const stock=state.faces[owner]?.bg||state.base
-  ctx.fillStyle=inside?liner:stock
+  ctx.fillStyle=tag==='glue'?liner():inside?lining:stock
   ctx.fillRect(0,0,w,h)
   if(sheet){
     ctx.fillStyle=tag==='overlap'?'#48413432':'#ffffff22'
@@ -120,7 +122,7 @@ function drawPart(p,k,cx,cy,sheet){
   p.matrix=a
   ctx.save();ctx.transform(a.a,a.b,a.c,a.d,a.e,a.f)
   ctx.save();paperPath(p,k);ctx.clip()
-  if(m.m33<0||i<0){
+  if(i<0){
     // Unprinted flaps and reverse faces block selection through the box.
     const matrix=a.scale(k)
     panels.push({i,w:p.w,h:p.h,matrix,inverse:matrix.inverse(),inside:true,taper:p.shape[3][0]})
@@ -128,7 +130,17 @@ function drawPart(p,k,cx,cy,sheet){
   }else{
     const size=faceSize(i),full=a.translate(-clip.x*k,-clip.y*k)
     ctx.translate(-clip.x*k,-clip.y*k)
-    if(sheet){
+    const width=size.w*k,height=size.h*k
+    if(m.m33<0){
+      const flip=backTransform(i,width,height)
+      ctx.transform(flip.a,flip.b,flip.c,flip.d,flip.e,flip.f)
+      texturedFace(i,width,height,full.multiply(flip),backClip(i,clip),true)
+      if(sheet)faceFeatures(i,width,height)
+      else{
+        ctx.fillStyle='rgba(45,24,9,'+clamp(.18+m.m32*.18,.02,.42)+')'
+        ctx.fillRect(0,0,width,height);windowPreview(i,width,height)
+      }
+    }else if(sheet){
       texturedFace(i,size.w*k,size.h*k,full,clip)
       faceFeatures(i,size.w*k,size.h*k)
     }
@@ -147,6 +159,7 @@ function drawAssembly(w,top,bottom,available,fitWidth,fit){
   const yaw=((orbit.yaw%360)+540)%360-180
   const flatPitch=[0,4].includes(structure())?0:90
   const view=new DOMMatrix().rotate(blend(orbit.pitch,flatPitch,sheet),0,0).rotate(0,yaw*(1-sheet),0)
+  if(inside&&sheet)view.preMultiplySelf(new DOMMatrix().rotate(0,180*sheet,0))
   const all=parts3D(view,lid,sheet)
   const inv=view.inverse(),points=[]
   for(const p of all){
@@ -186,11 +199,12 @@ function drawAssembly(w,top,bottom,available,fitWidth,fit){
     }
   }
   for(const p of sortedParts(all))drawPart(p,k,cx,cy,sheet===1)
-  if(sheet===1)sheetDetails(all,k)
+  if(sheet===1&&!cleanRender)sheetDetails(all,k)
 }
 // Single-face editing keeps the entire design aligned across a split.
 // Indicate the same joins that will separate in the opened view.
 function faceFeatures(i,w,h){
+  windowPreview(i,w,h)
   const kind=structure()
   ctx.save()
   ctx.strokeStyle='#563e26';ctx.lineWidth=1.12
@@ -242,6 +256,23 @@ function sheetDetails(all,k){
     ctx.stroke()
   }
   ctx.save()
+  if(guides){
+    if(state.spec.bleed)stroke(cuts,'#eb528d77',Math.max(1,state.spec.bleed*2*k),[])
+    for(const p of all)if(p.tag==='glue'&&p.matrix){
+      const m=p.matrix
+      ctx.save();ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f)
+      ctx.beginPath()
+      for(const [x,y] of p.shape)ctx.lineTo(x*k,y*k)
+      ctx.closePath();ctx.fillStyle='#ffad2380';ctx.fill();ctx.restore()
+    }
+    for(const p of all)if(p.i>=0){
+      ctx.save()
+      const m=p.matrix
+      ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f)
+      guideRect(ctx,p.i,p.w*k,p.h*k,k)
+      ctx.restore()
+    }
+  }
   stroke(cuts,'#fff9efc2',2.65,[])
   stroke(cuts,'#402e1ce0',1.1,[])
   stroke(folds,'#fff9e8',2.1,[])
@@ -256,7 +287,7 @@ function sheetDetails(all,k){
     if(tab==='design'&&active===i&&Math.min(width,height)>5){
       ctx.lineWidth=2;ctx.strokeStyle='#ff5514';ctx.strokeRect(cx-width/2+2,cy-height/2+2,width-4,height-4)
     }
-    if(targets.some(t=>t.panel.clip===p.clip)||state.faces[i].checks)continue
+    if(targets.some(t=>t.panel.i===i)||surfaces()[i].checks)continue
     const name=p.label??frames[i].name
     const tw=ctx.measureText(name).width
     if(!name||width<tw+6||height<18)continue

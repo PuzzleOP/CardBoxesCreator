@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' blob:; worker-src blob:; font-src data: blob:; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <title>Кутија — 3D дизајнер</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
+<div id="workspace">
 <div id="app">
 <header>
   <h1><svg viewBox="0 0 48 40" aria-hidden="true" fill="currentColor"><path d="M5 7 24 1l19 6-19 7zM5 9l18 7-5 5L0 14zm38 0-18 7 5 5 18-7zM5 18l13.6 5.3L23 19v20L4 32zm38 0-13.6 5.3L25 19v20l19-7z"/></svg>Кутија</h1>
   <button id="rename" title="Преименувај го дизајнот"><span id="project"></span><i data-i="edit"></i></button>
   <div class="row" id="history"><button id="undo" title="Врати чекор (Ctrl+Z)" aria-label="Врати чекор"><i data-i="undo"></i></button><button id="redo" title="Повтори чекор (Ctrl+Y)" aria-label="Повтори чекор"><i data-i="redo"></i></button></div>
+  <button id="language" aria-label="English" title="English"><span>EN</span></button>
   <button id="library" title="Мои дизајни" aria-label="Мои дизајни"><i data-i="folder"></i><span>Мои дизајни</span></button>
   <button id="review" class="primary"><span>Преглед<span class="wide"> на барање</span></span><i data-i="arrow"></i></button>
 </header>
@@ -24,10 +26,24 @@
       <button id="flat" aria-pressed="false"><i data-i="flat"></i><span>Страна</span></button>
       <button id="net" aria-pressed="false" title="Сите страни пред склопување"><i data-i="net"></i>Расклоп</button>
     </div>
-    <button id="openBox" class="floating" aria-pressed="false"><i data-i="openLid"></i><span>Отвори</span></button>
-    <div id="netNote" hidden><span></span>Превој · Приближен расклоп</div>
+    <div class="row" id="motionTools"><button id="openBox" class="floating" aria-pressed="false"><i data-i="openLid"></i><span>Отвори</span></button>
+      <button id="spin" class="floating" aria-pressed="false"><i data-i="spin"></i><span>Врти</span></button>
+      <button class="floating" id="adjustView" title="Анимација, мерки и водилки" aria-label="Анимација, мерки и водилки"><i data-i="tune"></i></button>
+    </div>
+    <div class="floating" id="viewMenu" hidden>
+      <label>Отворање<input type="range" min="0" max="100" id="lidRange"></label>
+      <label>Расклопување<input type="range" min="0" max="100" id="foldRange"></label>
+      <label class="row"><input type="checkbox" id="dimensions">Мерки на кутијата</label>
+      <label class="row"><input type="checkbox" id="guides">Водилки за печат</label>
+      <label class="row"><input type="checkbox" id="inset">3D преглед при уредување</label>
+      <button id="quarter" class="secondary">Поглед 3/4</button>
+    </div>
+    <div class="floating" id="measurements" hidden></div>
+    <button class="floating" id="pip" hidden title="Врати се во 3D"><canvas id="liveView"></canvas></button>
+    <div id="netNote" hidden><span></span><b id="approxNet">Превој · Приближен расклоп</b><div id="guideKey" hidden><b>Превој</b><b>Рез</b><b>Безбедна зона</b><b>Напуст</b><b id="glueKey">Лепење без печат</b></div></div>
     <div id="tools" class="row">
       <button class="floating square" id="scene" aria-label="Боја на позадината" title="Боја на позадината"><span class="gridIcon"></span></button>
+      <button class="floating square" id="capture" title="3D фотографија (PNG)" aria-label="3D фотографија (PNG)"><i data-i="camera"></i></button>
       <button class="floating square" id="expand" aria-label="Прошири го приказот" title="Прошири го приказот"><i data-i="expand"></i></button>
     </div>
     <div id="zoomBar" class="floating row">
@@ -44,11 +60,12 @@
       <button aria-pressed="true" data-tab="box"><i data-i="box"></i>Кутија</button>
       <button aria-pressed="false" data-tab="design"><i data-i="brush"></i>Дизајн</button>
       <button aria-pressed="false" data-tab="details"><i data-i="clip"></i>Детали</button>
+      <button aria-pressed="false" data-tab="price"><i data-i="price"></i>Цена</button>
     </nav>
     <div id="inspector">
       <section id="box">
         <div class="group">
-          <h2>Тип на кутија</h2>
+          <div class="row between typeHeading"><h2>Тип на кутија</h2><button class="link" id="recommend">Предложи кутија</button></div>
           <button id="choose" class="field" aria-haspopup="dialog"><span id="thumb"></span><span class="modelText"><span id="model"></span><small id="mechanism"></small></span><i data-i="down"></i></button>
           <label id="customHint" hidden>Начин на отворање<select id="construction"></select></label>
         </div>
@@ -60,6 +77,7 @@
             <label>Висина<span class="field"><input id="height" type="number" min="1" max="3000" inputmode="numeric" required>мм</span></label>
           </div>
           <small class="error" role="alert" id="dimError"></small>
+          <div class="row between sizeHelp"><button class="link" id="findSize">Големини и препорака</button><small id="capacity"></small></div>
         </div>
         <div class="group">
           <h2>Боја на кутијата</h2>
@@ -74,18 +92,28 @@
           </div>
           <small class="error" role="alert" id="qtyError"></small>
         </div>
-        <button id="startDesign" class="secondary"><i data-i="brush"></i>Додај текст или слика</button>
+        <div class="row between priceShortcut"><small>Примерна цена</small><button id="estimate" class="link"></button></div>
+        <button id="startDesign" class="secondary"><i data-i="brush"></i>Уреди го дизајнот</button>
         <div class="instruction row"><i data-i="mouse"></i><span id="guide">Повлечи дизајн за поместување или празен дел за вртење.</span></div>
       </section>
       <section id="design" hidden>
+        <div id="printSide" class="row segment"><button id="outside">Однадвор</button><button id="inside">Одвнатре</button></div>
         <div class="row between"><h2>Страна</h2><select id="side" aria-label="Страна за дизајн"></select></div>
         <div class="row between"><label class="ink"><input type="color" id="faceColor">Боја на страната</label><button class="link" id="inherit">Основна боја</button></div>
+        <details id="inkTools"><summary>Палета и основна боја</summary>
+          <div class="row between"><label class="ink"><input type="color" id="baseInk">Сите страни</label><button id="bare" class="link">Без боја</button></div>
+          <div class="row"><input id="hex" maxlength="7" aria-label="Боја HEX"><button id="saveInk" class="secondary">Зачувај</button></div>
+          <div class="row wrap" id="swatches"></div>
+          <div class="row between"><button id="allFaces" class="link">На сите страни</button><button class="link" id="allText">На сите текстови</button></div>
+        </details>
         <div class="layerAdd row">
-          <button id="addText" class="secondary"><i data-i="text"></i>Додај текст</button>
-          <button id="upload" class="secondary"><i data-i="image"></i>Додај слики</button>
+          <button id="addText" class="secondary"><i data-i="text"></i>Текст</button>
+          <button id="upload" class="secondary"><i data-i="image"></i>Слики</button>
+          <button id="addShape" class="secondary"><i data-i="shape"></i>Форма</button>
         </div>
-        <input id="file" type="file" accept="image/png,image/jpeg" multiple hidden>
-        <input id="replacement" type="file" accept="image/png,image/jpeg" hidden>
+        <div class="row between extras"><button class="link" id="templates">Шаблони и UPC</button><button class="link" id="liveCheck">Проверка</button><button class="link" id="printTools">Крој и водилки</button></div>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf,.ai" multiple hidden>
+        <input id="replacement" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf,.ai" hidden>
         <div id="uploadStatus" role="status" hidden></div>
         <div class="row between layerHead"><h3>Слоеви <span id="count"></span></h3><button class="link" id="editFlat"><i data-i="flat"></i>Рамен приказ</button></div>
         <div id="layerList" aria-label="Слоеви од горе надолу"></div>
@@ -97,7 +125,13 @@
             <button id="toFace" title="Копирај или премести на друга страна" aria-label="Копирај или премести на друга страна"><i data-i="cube"></i></button>
             <button id="remove" title="Избриши слој" aria-label="Избриши слој"><i data-i="trash"></i></button>
           </div>
-          <label class="row" id="wrapRow"><input id="wrapArt" type="checkbox">Преку рабовите</label>
+          <div id="quick" class="row"><button id="fitLayer">Вклопи</button><button id="fillLayer">Рашири</button><button id="quarterTurn">+90°</button><button id="flipLayer">Пресликај</button></div>
+          <div id="shapeSettings">
+            <div class="row"><select id="shape" aria-label="Форма"></select><label class="ink"><input type="color" aria-label="Боја на формата" id="shapeInk"></label></div>
+            <label>Ширина спрема висина<input id="aspect" type="range" min="5" max="2000"></label>
+            <label id="repeatRow">Густина<input id="repeat" type="range" min="2" max="48"></label>
+          </div>
+          <button id="barcodeEdit" class="secondary"></button>
           <div id="typeSettings">
             <textarea id="message" aria-label="Текст" placeholder="Внеси текст…" rows="2"></textarea>
             <div class="row">
@@ -106,17 +140,27 @@
               <button class="style" id="italic" title="Закосено" aria-label="Закосено"><em>I</em></button>
               <label class="ink" title="Боја на текстот"><input type="color" id="ink" aria-label="Боја на текстот"></label>
             </div>
+            <div class="row between"><label>Големина во pt</label><input id="points" aria-label="Големина во pt" type="number" min="0.1" step="0.1"></div>
             <div class="row" id="alignment" aria-label="Порамнување на текстот"></div>
           </div>
           <div id="imageSettings" class="row between"><span id="filename" class="crop"></span><button id="changeImage" class="link">Замени слика</button></div>
+          <div id="bandSettings" hidden>
+            <div class="row between"><b>Страничен преглед</b><span id="bandSize"></span></div>
+            <canvas id="bandPreview" aria-label="Повлечи за да ја поместиш обвитката"></canvas>
+            <div id="bandNames"></div>
+            <div class="row between"><label for="bandStart">Почнува од</label><select id="bandStart"></select></div>
+            <div class="row segment"><button id="bandFill">Цел обем</button><button id="bandRatio">Задржи размер</button></div>
+          </div>
           <div id="transforms"></div>
           <div class="row between"><button id="center" class="link">Центрирај</button><button id="restoreLayer" class="link">Врати почетни мерки</button></div>
         </div>
-        <small id="artHint">Избери повеќе PNG или JPEG слики одеднаш, до 5 MB по слика. Влечи од страна на страна или пушти го слојот врз копче за друга страна. Вклучи „Преку рабовите“ за дизајнот да продолжи на соседната страна. Влечи ги аглите за големина, а кружната стрелка за вртење.</small>
+        <small id="bandHint" hidden>Влечи ја сликата преку ѕидовите, капакот и дното. Со аглите менувај ја големината, а со средните точки само ширината или висината.</small>
+        <small id="artHint">PNG, JPEG, WebP, SVG и PDF или AI со PDF (прва страница), до 10 MB. Влечи од страна на страна или пушти го слојот врз копче за друга страна. Дизајнот автоматски продолжува преку рабовите на соседните страни. Влечи ги аглите за големина, а кружната стрелка за вртење.</small>
         <hr>
         <div class="row between"><label class="row"><input type="checkbox" id="checks">Карирана лента</label><label id="stripeLabel" class="ink"><input type="color" id="stripeInk" aria-label="Боја на лентата"></label></div>
         <button id="clearFace" class="secondary"><i data-i="eraser"></i>Исчисти ја оваа страна</button>
         <button id="blank" class="link">Исчисти ги сите страни</button>
+        <button id="clearBoth" class="link">Исчисти однадвор и одвнатре</button>
       </section>
       <section id="details" hidden>
         <h2>За што е кутијата?</h2>
@@ -125,6 +169,19 @@
         <small id="food">Производителот треба да ја потврди соодветноста за контакт со храна.</small>
         <hr>
         <label>Материјал<select id="board"></select></label>
+        <small id="boardInfo"></small>
+        <div class="specGrid">
+          <label>Завршница<select id="finish"></select></label>
+          <label>Боја<select id="spot"></select></label>
+          <label>Прозорец<select id="windowFace"></select></label>
+          <label>Сечење<select id="tooling"></select></label>
+          <label>Проверка<select id="proof"></select></label>
+          <label>Состојба<select id="supplied"></select></label>
+        </div>
+        <label class="row"><input type="checkbox" id="insidePrint">Внатрешен печат</label>
+        <label class="row"><input type="checkbox" id="foodContact">Директен контакт со храна</label>
+        <label>Подготовка<select id="service"></select></label>
+        <label>Бои за потврда<input id="colorNote" maxlength="140" placeholder="CMYK / Pantone"></label>
         <label>Барања за печат<input id="printing" maxlength="140" placeholder="Пр. еднобоен печат, мат завршница"></label>
         <hr>
         <h2>Испорака и рок</h2>
@@ -135,6 +192,16 @@
         <label>Забелешки и прашања<textarea id="notes" rows="4" maxlength="500" placeholder="Што сакаш да провери производителот?"></textarea></label>
         <small>Ова е локален нацрт. Производителот ги потврдува изработката, цената и рокот. Ништо не се испраќа.</small>
       </section>
+      <section id="price" hidden>
+        <div><h2>Примерна цена</h2><small>Пресметка со примерни тарифи во денари. За понуда побарај потврда од производителот.</small></div>
+        <div id="totals" class="row"><div><small>Цена по парче</small><strong id="perItem"></strong></div><div><small id="totalLabel"></small><strong id="total"></strong></div></div>
+        <div id="breaks" aria-label="Количини и примерни цени"></div>
+        <label>Брзина на производство<select id="speed"></select></label>
+        <details><summary>Трошоци (уредување)</summary><div class="specGrid" id="rates"></div><button class="link" id="resetRates">Врати примерни тарифи</button><div id="breakdown"></div></details>
+        <details><summary>Детали за испорака</summary><label>Преземање<select id="shipMethod"></select></label><div id="shippingCost"></div><small id="eta"></small></details>
+        <div class="row basketTools"><button class="primary" id="addBasket">Додај во корпа</button><button class="secondary" id="basket">Корпа за понуда</button></div>
+        <button class="secondary" id="shareSpec"><i data-i="copy"></i>Сподели конфигурација</button>
+      </section>
     </div>
   </aside>
 </main>
@@ -143,9 +210,12 @@
   <div class="row between modalTop"><h2 id="heading"></h2><button id="close" class="square" aria-label="Затвори"><i data-i="x"></i></button></div>
   <div id="content"></div><div class="row modalActions" id="actions"></div>
 </dialog>
+<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf,.ai" id="sheetFile" hidden>
+<input type="file" accept=".svg,.dxf,.pdf" id="dieFile" hidden>
 <input type="file" accept=".json,application/json" id="import" hidden>
 <div id="toast" role="status" hidden></div>
 <div id="paper"></div>
+</div>
 <noscript>За да работи 3D приказот, овозможи JavaScript.</noscript>
 <script>
 'use strict'

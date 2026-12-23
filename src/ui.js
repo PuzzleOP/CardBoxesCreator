@@ -1,6 +1,13 @@
 const $ = id => document.getElementById(id)
 const clamp = (v,low,high) => Math.min(high,Math.max(low,v))
 const icons={
+  band:'M2 6l5-2 10 2 5-2v14l-5 2-10-2-5 2zM7 4v14M17 6v14M12 5v14',
+  price:'M3 4h9l9 9-8 8-10-10ZM8 8a1 1 0 1 0-2 0 1 1 0 0 0 2 0',
+  spin:'M18 5l3 4-5 1M21 9C17 3 2 5 2 12c0 6 14 8 20 2M12 2v20',
+  camera:'M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  shape:'M3 3h11v11H3zM21 15a6 6 0 1 1-12 0 6 6 0 0 1 12 0',
+  tune:'M3 6h5m4 0h9M3 18h9m4 0h5M8 3h4v6H8zM12 15h4v6h-4z',
+  download:'M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6',
   edit:'M14 5l5 5M3 21l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16z',
   undo:'M9 5L3 11l6 6M4 11h10c8 0 8 9 2 10',
   redo:'M15 5l6 6-6 6m5-6H10c-8 0-8 9-2 10',
@@ -73,13 +80,13 @@ $('close').onclick=closeDialog
 function confirmAction(title,text,label,fn){
   modal(title)
   content.append(el('p',text))
-  actions.append(button('Откажи',closeDialog),button(label,()=>{closeDialog();fn()},'primary'))
+  actions.append(button(T('Откажи'),closeDialog),button(label,()=>{closeDialog();fn()},'primary'))
 }
 function options(select,items){
   select.replaceChildren(...items.map((v,i)=>new Option(v,i)))
 }
 const colors=['#cea16a','#ffffff','#ffca30','#ff704d','#94deb1','#779ae8','#252527']
-const colorNames=['Крафт','Бела','Жолта','Корална','Зелена','Сина','Црна']
+const colorNames=[T('Крафт'),T('Бела'),T('Жолта'),T('Корална'),T('Зелена'),T('Сина'),T('Црна')]
 function palette(id,list,labels,apply){
   const group=$(id)
   const entries=list.map((value,i)=>{
@@ -90,7 +97,7 @@ function palette(id,list,labels,apply){
   })
   const pick=el('label','','swatch picker')
   const input=el('input')
-  input.type='color';input.setAttribute('aria-label','Друга боја')
+  input.type='color';input.setAttribute('aria-label',T('Друга боја'))
   input.oninput=()=>apply(input.value)
   pick.append(icon('plus'),input);group.append(pick)
   return value=>{
@@ -124,34 +131,35 @@ function miniature(i){
    (i===2?'<path fill="#ffedca" d="M17 6l35-2v13l-35 3z"/>':'')+'</g></svg>'
 }
 const models=[
-  ['Поштенска кутија',[300,220,110],'Испорака и е-трговија',['Тежина со пакувањето','Заштита од удари','Услови при транспорт']],
-  ['Кутија за пица',[320,320,40],'Пица и храна за носење',['Дијаметар на пицата','Висина и простор до капакот','Температура, маснотии и контакт со храна']],
-  ['Кутија за торта',[300,300,180],'Торти и колачи',['Димензии на подлогата','Висина со декорации','Прозорец, рачка и контакт со храна']],
-  ['Кутија за подарок',[180,120,65],'Продажба и подароци',['Изложбени страни','Влошки и завршна обработка','Начин на отворање']],
-  ['Кутија по мерка',[600,400,300],'Посебна конструкција',['Облик и отворање','Посебни барања за конструкцијата']]
+  [T('Поштенска кутија'),[300,220,110],T('Испорака и е-трговија'),[T('Тежина со пакувањето'),T('Заштита од удари'),T('Услови при транспорт')]],
+  [T('Кутија за пица'),[320,320,40],T('Пица и храна за носење'),[T('Дијаметар на пицата'),T('Висина и простор до капакот'),T('Температура, маснотии и контакт со храна')]],
+  [T('Кутија за торта'),[300,300,180],T('Торти и колачи'),[T('Димензии на подлогата'),T('Висина со декорации'),T('Прозорец, рачка и контакт со храна')]],
+  [T('Кутија за подарок'),[180,120,65],T('Продажба и подароци'),[T('Изложбени страни'),T('Влошки и завршна обработка'),T('Начин на отворање')]],
+  [T('Кутија по мерка'),[600,400,300],T('Посебна конструкција'),[T('Облик и отворање'),T('Посебни барања за конструкцијата')]]
 ]
 const mechanisms=[
-  'Четири клапни','Капак со странични крилца','Капак и спуштање на предната страна',
-  'Одделен капак','Вметнувачки капак'
+  T('Четири клапни'),T('Капак со странични крилца'),T('Капак и спуштање на предната страна'),
+  T('Одделен капак'),T('Вметнувачки капак')
 ]
 const structure=()=>state.model===4?state.construction:state.model
-const materials=['Нека препорача производителот','Крафт картон','Бел картон','Брановиден картон','Друго (во забелешки)']
-const shipping=['По договор','Испорака','Лично преземање']
+const materials=[T('Нека препорача производителот'),T('Крафт картон'),T('Бел картон'),T('Брановиден картон'),T('Друго (во забелешки)'),T('Рециклиран · 400 g/m²'),T('Бел премиум · 350 g/m²'),T('Крафт · 280 g/m²'),T('Е-бран · 1,5 мм'),T('Цврст картон · 2 мм')]
+const shipping=[T('По договор'),T('Испорака'),T('Лично преземање')]
 const fields=['product','printing','town','date','reference','notes']
 const axes=['length','width','height']
 const defaultScene='#f3f5f8'
-const sample='data:image/png;base64,__SONNE__'
+const extraFonts=Object.fromEntries(['Verdana','Tahoma','Arial Black','Palatino','Baskerville','Didot','Optima','Impact','Gill Sans','Helvetica Neue','Avenir','Futura','Rockwell','Apple Chancery','Brush Script MT','Menlo','Monaco','Times New Roman'].map(name=>[name,[name,'"'+name+'", sans-serif']]))
 const fonts={
-  sans:['Модерен','Arial, sans-serif'],
-  serif:['Класичен','Georgia, "Times New Roman", serif'],
-  slab:['Моно','"Courier New", monospace'],
-  round:['Заоблен','"Trebuchet MS", sans-serif'],
-  narrow:['Тесен','"Arial Narrow", Impact, sans-serif']
+  sans:[T('Модерен'),'Arial, sans-serif'],
+  serif:[T('Класичен'),'Georgia, "Times New Roman", serif'],
+  slab:[T('Моно'),'"Courier New", monospace'],
+  round:[T('Заоблен'),'"Trebuchet MS", sans-serif'],
+  narrow:[T('Тесен'),'"Arial Narrow", Impact, sans-serif'],
+  ...extraFonts
 }
 function emptyFace(){return {bg:null,checks:false,ink:'#202021',layers:[]}}
 function newLayer(kind){
-  return {id:localId(),kind,x:50,y:50,size:50,rotation:0,opacity:100,visible:true,wrap:false,
-    ...(kind==='text'?{message:'',ink:'#202021',font:'sans',bold:true,italic:false,align:'center'}:{image:'',filename:''})}
+  return {id:localId(),kind,flip:false,stretch:false,x:50,y:50,size:50,rotation:0,opacity:100,visible:true,wrap:true,
+    ...(kind==='text'?{message:'',ink:'#202021',font:'sans',bold:true,italic:false,align:'center'}:kind==='shape'?{shape:0,ink:'#202021',aspect:150,repeat:8}:kind==='barcode'?{digits:''}:{image:'',filename:'',band:false,natural:false,span:100,hinge:0})}
 }
 function localId(){
   if(crypto.randomUUID)return crypto.randomUUID()
@@ -159,12 +167,15 @@ function localId(){
 }
 function fresh(){
   const faces=Array.from({length:6},emptyFace)
-  return {title:'Мојата кутија',id:localId().slice(0,8).toUpperCase(),version:1,model:0,construction:4,
+  return {title:T('Мојата кутија'),id:localId().slice(0,8).toUpperCase(),version:1,model:0,construction:4,
     dims:[...models[0][1]],qty:100,base:colors[0],scene:defaultScene,faces,
-    board:0,delivery:0,questions:models.map(m=>m[3].map(()=>'')),...Object.fromEntries(fields.map(k=>[k,'']))}
+    inner:Array.from({length:6},emptyFace),spec:defaultSpec(),swatches:[],approval:'',board:0,delivery:0,questions:models.map(m=>m[3].map(()=>'')),...Object.fromEntries(fields.map(k=>[k,'']))}
 }
 let state=fresh(), active=0, tab='box', flat=false
-const face=()=>state.faces[active]
+let inside=false
+const surfaces=(reverse=inside)=>reverse?state.inner:state.faces
+const baseColor=(reverse=inside)=>reverse?(state.spec.innerBase||liner()):state.base
+const face=()=>surfaces()[active]
 const selected=Array(6).fill(null)
 const currentLayer=()=>face().layers.find(l=>l.id===selected[active])
 const images=new Map()

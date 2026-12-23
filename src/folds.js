@@ -1,17 +1,26 @@
 // Artwork space is measured in millimetres. A crossing uses the same rigid
 // transform for printing, the selection, and the point under the cursor.
-function faceSize(i){
+function faceSize(i,dims=state.dims){
   const {u,v}=frames[i]
-  return {w:state.dims[u],h:state.dims[v]}
+  return {w:dims[u],h:dims[v]}
 }
-function direction(i,j){
+// Horizontal panels are viewed across their front hinge. Keep the lid
+// message upright when it opens and the floor readable from above.
+function backTransform(i,w,h){
+  return i<2?new DOMMatrix().translate(0,h).scale(1,-1):new DOMMatrix().translate(w,0).scale(-1,1)
+}
+function backClip(i,clip){
+  const {w,h}=faceSize(i)
+  return i<2?{...clip,y:h-clip.y-clip.h}:{...clip,x:w-clip.x-clip.w}
+}
+function direction(i,j,reverse){
   const a=frames[i].frame,b=frames[j].frame
-  return [Math.round(a.m11*b.m31+a.m12*b.m32+a.m13*b.m33),
-    Math.round(a.m21*b.m31+a.m22*b.m32+a.m23*b.m33)]
+  return [(reverse&&i>=2?-1:1)*Math.round(a.m11*b.m31+a.m12*b.m32+a.m13*b.m33),
+    (reverse&&i<2?-1:1)*Math.round(a.m21*b.m31+a.m22*b.m32+a.m23*b.m33)]
 }
-function seamMap(i,j){
+function seamMap(i,j,reverse=inside){
   if(i===j)return new DOMMatrix()
-  const [ax,ay]=direction(i,j),[bx,by]=direction(j,i)
+  const [ax,ay]=direction(i,j,reverse),[bx,by]=direction(j,i,reverse)
   if(!ax&&!ay)return null // opposite faces share no edge
   const a=faceSize(i),b=faceSize(j)
   const angle=Math.round((Math.atan2(-by,-bx)-Math.atan2(ay,ax))*2/Math.PI)*90
@@ -27,16 +36,21 @@ function overlaps(g,map,w,h){
     2*Math.abs(x*u+y*v)+1e-7 < w*Math.abs(u)+h*Math.abs(v)+
       g.width*Math.abs(m.a*u+m.b*v)+g.height*Math.abs(m.c*u+m.d*v))
 }
-function printLayers(c,i){
+function printLayers(c,i,reverse=inside){
   const {w,h}=faceSize(i),list=[]
   // Spillovers sit below the receiving face's own stack. Keep exactly
   // one editable layer in its owner's history and portable project.
   for(const source of [...frames.keys()].filter(j=>j!==i).concat(i)){
-    const map=seamMap(source,i)
-    if(!map)continue
+    const map=seamMap(source,i,reverse)
     const size=faceSize(source)
-    for(const layer of state.faces[source].layers){
-      if((i!==source&&!layer.wrap)||!layer.visible||layer.opacity===0)continue
+    for(const layer of surfaces(reverse)[source].layers){
+      if(!layer.visible||layer.opacity===0)continue
+      if(layer.band){
+        const projection=bandProjection(layer,source,i,reverse)
+        if(projection)list.push({source,layer,g:projection.pieces[0],...projection})
+        continue
+      }
+      if(!map)continue
       const g=layout(c,layer,size.w,size.h)
       if(g&&(source===i||overlaps(g,map,w,h)))list.push({source,layer,g,map})
     }
@@ -48,11 +62,11 @@ function addTargets(list,i,matrix,width,height,clip=null){
   const m=matrix.scale(width/w,height/h)
   const panel={i,w,h,matrix:m,inverse:m.inverse(),inside:false,clip}
   panels.push(panel)
-  for(const {source,layer,g,map} of list){
+  for(const {source,layer,g:primary,pieces,map} of list)for(const g of pieces||[primary]){
     if(clip&&!overlaps(g,new DOMMatrix().translate(-clip.x,-clip.y).multiply(map),clip.w,clip.h))continue
     const base=m.multiply(map)
     const local=base.translate(g.x,g.y).rotate(layer.rotation)
-    targets.push({i:source,layer,g,panel,...faceSize(source),
+    targets.push({i:source,layer,g,panel,map,...faceSize(source),
       inverse:base.inverse(),project:local,local:local.inverse()})
   }
 }
@@ -87,11 +101,10 @@ function highlightTile(b){
 function dropOnTile(b){
   const i=[...$('sides').children].indexOf(b),{t,rotation}=drag,l=t.layer
   if(i<0||!face().layers.includes(l))return
-  const {w,h}=faceSize(i)
   change('drag'+l.id,()=>{
+    Object.assign(l,{x:l.band&&i>=2?0:50,y:50,rotation})
+    transferImage(l,i)
     moveLayer(l,i)
-    Object.assign(l,{x:50,y:50,rotation})
-    l.size=fitArtwork(l,t.g.factor,w,h)
   })
   frontOn(i,true)
 }
@@ -105,15 +118,12 @@ function moveAcross(p){
   let i=dest.i
   const local=p.matrixTransform(dest.inverse)
   let angle=l.rotation
-  const seam=l.wrap&&seamMap(from,i)
+  const seam=seamMap(from,i)
   if(seam)angle+=Math.round(Math.atan2(seam.b,seam.a)*180/Math.PI)
   const a=(angle-drag.rotation)*Math.PI/180
   const size=faceSize(i)
-  const next=l.wrap?drag.size:fitArtwork({...l,rotation:angle},t.g.factor,size.w,size.h)
-  const g=layout(ctx,{...l,rotation:angle,size:next},size.w,size.h)
-  const k=g.factor/t.g.factor
-  let center=new DOMPoint(local.x-k*(dx*Math.cos(a)-dy*Math.sin(a)),
-    local.y-k*(dx*Math.sin(a)+dy*Math.cos(a)))
+  let center=new DOMPoint(local.x-dx*Math.cos(a)+dy*Math.sin(a),
+    local.y-dx*Math.sin(a)-dy*Math.cos(a))
   // A grab on the far half of a folded print only changes ownership once
   // its centre crosses the seam. The first pixels of motion never snap.
   if(seam&&from!==i){
@@ -123,7 +133,7 @@ function moveAcross(p){
     }
   }
   // When the cursor trails the centre, fold the leading half first.
-  if(l.wrap&&!flat&&over===dest&&from===i&&dest.i===i&&!containsPoint(size,center)){
+  if(!flat&&over===dest&&from===i&&dest.i===i&&!containsPoint(size,center)){
     for(const other of panels){
       if(other.inside||other.i===i)continue
       const map=seamMap(i,other.i)
@@ -139,10 +149,9 @@ function moveAcross(p){
     if(from!==i){
       moveLayer(l,i)
       l.rotation=((angle+900)%360)-180
-      l.size=next
     }
     const {w,h}=faceSize(i)
-    place(l,layout(ctx,l,w,h),center.x,center.y,w,h)
-  },from===i&&!l.wrap?i:undefined)
+    place(l,center.x,center.y,w,h)
+  })
   if(from!==i){faceUI();viewUI()}
 }

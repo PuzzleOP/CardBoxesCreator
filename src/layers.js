@@ -1,16 +1,17 @@
 // Face layers are stored from the back of the print to the front.
 // The inspector displays the same stack with the topmost row first.
-const layerName=l=>l.kind==='text'?l.message.trim()||'Нов текст':l.filename
+const layerName=l=>l.kind==='shape'?shapeNames[l.shape]:l.kind==='barcode'?'UPC '+l.digits:l.kind==='text'?l.message.trim()||T('Нов текст'):l.filename
 function selectLayer(l){
   selected[active]=l.id;endGroup();faceUI();redraw()
 }
 function showStack(){
   const list=$('layerList'),layers=face().layers
-  $('count').textContent=layers.length
+  const linked=surfaces().flatMap((f,i)=>i===active?[]:f.layers.filter(l=>l.band&&bandProjection(l,i,active,inside)).map(l=>({i,l})))
+  $('count').textContent=layers.length+linked.length
   const y=list.scrollTop
   list.replaceChildren()
-  if(!layers.length){
-    list.append(el('small','Празна страна. Додај текст или слики за да започнеш.','emptyStack'))
+  if(!layers.length&&!linked.length){
+    list.append(el('small',T('Празна страна. Додај текст или слики за да започнеш.'),'emptyStack'))
     return
   }
   for(const l of layers.slice().reverse()){
@@ -21,7 +22,13 @@ function showStack(){
     row.classList.toggle('off',!l.visible)
     const name=el('span',layerName(l),'crop')
     name.title=name.textContent
-    if(l.kind==='text'){
+    if(l.kind==='shape'||l.kind==='barcode'){
+      const thumb=el('canvas');thumb.width=thumb.height=68
+      const c=thumb.getContext('2d')
+      if(l.kind==='shape')drawShape(c,l,68,68)
+      else drawBarcode(c,l,68,68)
+      pick.append(thumb)
+    }else if(l.kind==='text'){
       const glyph=el('span','T','glyph')
       glyph.style.fontFamily=fonts[l.font][1];glyph.style.color=l.ink
       pick.append(glyph)
@@ -38,10 +45,15 @@ function showStack(){
     const vis=button('',()=>{
       change('',()=>l.visible=!l.visible);faceUI()
     },'visibility')
-    vis.title=l.visible?'Скриј слој':'Прикажи слој'
+    vis.title=l.visible?T('Скриј слој'):T('Прикажи слој')
     vis.setAttribute('aria-label',vis.title)
     vis.append(icon(l.visible?'eye':'hidden'))
     row.append(pick,vis);list.append(row)
+  }
+  for(const {i,l} of linked){
+    const link=button('',()=>showBand(i,l),'bandLink')
+    link.append(icon('band'),el('span',layerName(l),'crop'))
+    list.append(link)
   }
   list.scrollTop=y
   const picked=list.querySelector('.picked')
@@ -53,21 +65,25 @@ function showStack(){
 }
 const ranges={}
 for(const [key,label,min,max] of [
-  ['size','Големина',1,100],['rotation','Агол',-180,180],['x','Положба X',0,100],
-  ['y','Положба Y',0,100],['opacity','Видливост',0,100]
+  ['span',T('Ширина'),1,100],['size',T('Големина'),1,100],['rotation',T('Агол'),-180,180],['x',T('Положба X'),0,100],
+  ['y',T('Положба Y'),0,100],['opacity',T('Видливост'),0,100]
 ]){
   const row=el('div',null,'controlRow')
   const name=el('label',label),range=el('input'),amount=el('input')
   range.type='range';amount.type='number'
   range.id='layer-'+key;amount.id='value-'+key
-  name.htmlFor=range.id;amount.setAttribute('aria-label',label+' · вредност')
+  name.htmlFor=range.id;amount.setAttribute('aria-label',label+T(' · вредност'))
   for(const input of [range,amount]){
     input.min=min;input.max=max
     input.oninput=()=>{
       const l=currentLayer()
       if(!l||!input.value||!input.validity.valid)return
-      change(key+l.id,()=>l[key]=+input.value)
-      range.value=amount.value=input.value
+      change(key+l.id,()=>{
+        l[key]=+input.value
+        if(l.band&&(key==='x'||l.hinge<0))l.hinge=0
+      })
+      range.value=amount.value=input.value;pointUI(l)
+      if(l.band)bandPreview(l)
     }
     input.onchange=()=>{endGroup();sliderUI()}
     input.onblur=sliderUI
@@ -79,10 +95,12 @@ for(const [key,label,min,max] of [
 function sliderUI(){
   const l=currentLayer()
   if(!l)return
-  for(const key in ranges)for(const input of ranges[key])input.value=Math.round(l[key])
+  pointUI(l)
+  if(l.band)bandPreview(l)
+  for(const key in ranges)if(key in l)for(const input of ranges[key])input.value=Math.round(l[key])
 }
 for(const [key,info] of Object.entries(fonts))$('font').add(new Option(info[0],key))
-for(const [key,title] of [['left','Лево'],['center','Средина'],['right','Десно']]){
+for(const [key,title] of [['left',T('Лево')],['center',T('Средина')],['right',T('Десно')]]){
   const b=button('',()=>editStyle('align',key),'style')
   b.title=title;b.setAttribute('aria-label',title);b.append(icon(key));b.dataset.align=key
   $('alignment').append(b)
@@ -98,14 +116,14 @@ function faceUI(){
   if(!currentLayer())selected[active]=f.layers.at(-1)?.id||null
   const l=currentLayer(),index=f.layers.indexOf(l)
   $('side').value=active
-  $('faceColor').value=f.bg||state.base;$('inherit').disabled=!f.bg
+  studioFaceUI(f,l);bandUI(l)
+  $('faceColor').value=f.bg||baseColor();$('inherit').disabled=!f.bg
   $('checks').checked=f.checks;$('stripeLabel').hidden=!f.checks;$('stripeInk').value=f.ink
   $('clearFace').disabled=!f.checks&&!f.bg&&!f.layers.length
-  $('blank').disabled=state.faces.every(s=>!s.checks&&!s.bg&&!s.layers.length)
+  $('blank').disabled=surfaces().every(s=>!s.checks&&!s.bg&&!s.layers.length)
   showStack()
   $('layerPanel').hidden=!l
   if(!l)return
-  $('wrapArt').checked=l.wrap
   $('up').disabled=index===f.layers.length-1
   $('down').disabled=index===0
   $('typeSettings').hidden=l.kind!=='text';$('imageSettings').hidden=l.kind!=='image'
@@ -113,7 +131,7 @@ function faceUI(){
     $('message').value=l.message;$('ink').value=l.ink;$('font').value=l.font
     for(const k of ['bold','italic'])pressed($(k),l[k])
     for(const b of $('alignment').children)pressed(b,b.dataset.align===l.align)
-  }else $('filename').textContent=l.filename
+  }else if(l.kind==='image')$('filename').textContent=l.filename
   sliderUI()
 }
 function revealSide(){
@@ -127,12 +145,13 @@ function addTo(target,l){
     l.y=[50,17,83,32,32,68,68][n%7]
     l.size=38
   }
+  fitToPanel(l,[...state.faces,...state.inner].indexOf(target)%6)
   target.layers.push(l)
 }
 function focusSettings(){
   const inspector=$('inspector'),panel=$('layerPanel')
   if(panel.getBoundingClientRect().top>inspector.getBoundingClientRect().bottom-175)
-    inspector.scrollTop+=panel.getBoundingClientRect().top-inspector.getBoundingClientRect().top-62
+    inspector.scrollTop+=panel.getBoundingClientRect().top-inspector.getBoundingClientRect().top-$('upload').parentElement.offsetHeight-12
 }
 $('editFlat').onclick=()=>setFlat(!flat)
 $('addText').onclick=()=>{
@@ -146,7 +165,7 @@ $('message').oninput=e=>{
   if(l?.kind!=='text')return
   change('text'+l.id,()=>l.message=e.target.value)
   const name=$('layerList').querySelector('.picked .crop')
-  name.title=name.textContent=layerName(l)
+  name.title=name.textContent=layerName(l);pointUI(l)
 }
 $('font').onchange=e=>editStyle('font',e.target.value)
 for(const key of ['bold','italic'])$(key).onclick=()=>editStyle(key,!currentLayer()[key])
@@ -159,25 +178,19 @@ $('faceColor').oninput=e=>{change('bg'+active,()=>face().bg=e.target.value);face
 $('inherit').onclick=()=>{change('',()=>face().bg=null);faceUI()}
 $('checks').onchange=e=>{change('',()=>face().checks=e.target.checked);faceUI()}
 $('stripeInk').oninput=e=>change('stripe'+active,()=>face().ink=e.target.value)
-$('wrapArt').onchange=e=>{
-  const l=currentLayer()
-  if(!l)return
-  const {w,h}=faceSize(active)
-  const g=layout(ctx,l,w,h)
-  change('',()=>{
-    l.wrap=e.target.checked
-    if(g){
-      l.size=fitArtwork(l,g.factor,w,h)
-      place(l,layout(ctx,l,w,h),g.x,g.y,w,h)
-    }
-  })
-  sliderUI()
-}
 $('center').onclick=()=>{
-  change('',()=>Object.assign(currentLayer(),{x:50,y:50}));sliderUI()
+  const l=currentLayer()
+  const x=l.band&&active>=2?(l.span===100?0:circular((100*faceSize(active).w/perimeter()-l.span)/2,100)):50
+  change('',()=>{Object.assign(l,{x,y:50});if(l.band)l.hinge=0});sliderUI()
 }
 $('restoreLayer').onclick=()=>{
-  change('',()=>Object.assign(currentLayer(),{size:50,x:50,y:50,rotation:0,opacity:100}));sliderUI()
+  change('',()=>{
+    const l=currentLayer()
+    Object.assign(l,{size:50,x:50,y:50,rotation:0,opacity:100,flip:false,stretch:false})
+    if(l.band)fitBand(l,active)
+    else fitToPanel(l,active)
+  })
+  faceUI()
 }
 $('duplicate').onclick=()=>{
   const l=currentLayer()
@@ -201,50 +214,66 @@ for(const [id,step] of [['up',1],['down',-1]]){
 }
 $('toFace').onclick=()=>{
   const l=currentLayer(),from=face()
-  modal('Избери друга страна')
+  modal(T('Избери друга страна'))
+  const targetSide=el('select')
+  options(targetSide,[T('Однадвор'),T('Одвнатре')]);targetSide.value=+inside
+  targetSide.setAttribute('aria-label',T('Печат'))
   const destination=el('select')
-  destination.id='destination';destination.setAttribute('aria-label','Страна')
-  frames.forEach((item,i)=>{if(i!==active)destination.add(new Option(item.name,i))})
+  destination.id='destination';destination.setAttribute('aria-label',T('Страна'))
+  function populate(){
+    destination.replaceChildren()
+    frames.forEach((item,i)=>{if(i!==active||+targetSide.value!==+inside)destination.add(new Option(item.name,i))})
+    if(+targetSide.value!==+inside)destination.value=active
+  }
+  targetSide.onchange=populate;populate()
   function transfer(move){
     const i=+destination.value,copy={...l,id:localId()}
     change('',()=>{
-      state.faces[i].layers.push(copy)
+      transferImage(copy,i)
+      surfaces(!!+targetSide.value)[i].layers.push(copy)
       if(move)from.layers.splice(from.layers.indexOf(l),1)
     })
-    selected[i]=copy.id;closeDialog();frontOn(i)
+    switchSurface(!!+targetSide.value);selected[i]=copy.id;closeDialog();frontOn(i)
   }
-  content.append(destination)
-  actions.append(button('Премести',()=>transfer(true)),button('Копирај',()=>transfer(false),'primary'))
+  content.append(targetSide,destination)
+  actions.append(button(T('Премести'),()=>transfer(true)),button(T('Копирај'),()=>transfer(false),'primary'))
 }
-$('clearFace').onclick=()=>confirmAction('Исчисти ја страната?',frames[active].name+' · Ќе се отстранат сите слоеви и бојата на оваа страна.','Исчисти',()=>{
-  change('',()=>state.faces[active]=emptyFace());faceUI()
+$('clearFace').onclick=()=>confirmAction(T('Исчисти ја страната?'),frames[active].name+T(' · Ќе се отстранат сите слоеви и бојата на оваа страна.'),T('Исчисти'),()=>{
+  change('',()=>surfaces()[active]=emptyFace());faceUI()
 })
-$('blank').onclick=()=>confirmAction('Исчисти ги сите страни?','Ќе се отстранат сите слоеви, лентите и посебните бои. Мерките и деталите остануваат.','Исчисти',()=>{
-  change('',()=>state.faces=Array.from({length:6},emptyFace));faceUI()
+$('blank').onclick=()=>confirmAction(T('Исчисти ги сите страни?'),T('Ќе се отстранат слоевите, лентите и посебните бои само од избраната површина (однадвор или одвнатре). Мерките и деталите остануваат.'),T('Исчисти'),()=>{
+  change('',()=>state[inside?'inner':'faces']=Array.from({length:6},emptyFace));faceUI()
 })
 let uploading=0
 async function readPicture(file){
-  check(['image/jpeg','image/png'].includes(file.type)&&file.size<=5*1024*1024)
+  check(file.size<=10*1024*1024)
+  if(file.type==='image/svg+xml'||/\.svg$/i.test(file.name))return rasterSVG(file)
+  if(file.type==='application/pdf'||/\.(pdf|ai)$/i.test(file.name))return rasterPDF(file)
+  check(['image/jpeg','image/png','image/webp'].includes(file.type))
   const reader=new FileReader()
   const source=await new Promise((resolve,reject)=>{
     reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)
   })
-  check(/^data:image\/(jpeg|png);base64,(iVBORw0KGgo|\/9j\/)/.test(source))
+  check(validRaster(source))
   const img=await decodeImage(source)
   check(img.width*img.height<=24000000)
   return {img,filename:file.name,source}
 }
-async function addPictures(files,replaceLayer=null){
+async function addPictures(files,replaceLayer=null,destination=null){
   if(!files.length)return
-  const dest=face(),loaded=[]
+  // The unturned 3D overview starts with the lid selected. Put ordinary
+  // uploads on the walls there, while keeping explicitly chosen caps usable.
+  const overview=active===0&&direct<0&&!flat&&!net&&!opened&&!currentLayer()
+  destination??=!replaceLayer&&overview?2:active
+  const dest=surfaces()[destination],loaded=[]
   uploading++;$('uploadStatus').hidden=false
-  $('uploadStatus').textContent='Се вчитуваат слики…'
+  $('uploadStatus').textContent=T('Се вчитуваат слики…')
   try{
     for(const file of files){
       try{loaded.push(await readPicture(file))}catch{}
     }
-    if(!state.faces.includes(dest)||replaceLayer&&!dest.layers.includes(replaceLayer))return
-    if(loaded.length!==files.length)toast('Прескокнати слики: '+(files.length-loaded.length)+'. Избери PNG или JPEG до 5 MB и 24 мегапиксели.')
+    if(![...state.faces,...state.inner].includes(dest)||replaceLayer&&!dest.layers.includes(replaceLayer))return
+    if(loaded.length!==files.length)toast(T('Прескокнати слики: ')+(files.length-loaded.length)+T('. Провери го форматот, до 10 MB и 24 MP по слика.'))
     if(!loaded.length)return
     let latest
     change('',()=>{
@@ -252,11 +281,15 @@ async function addPictures(files,replaceLayer=null){
         const key=registerImage(img,source)
         latest=replaceLayer||newLayer('image')
         Object.assign(latest,{image:key,filename})
-        if(!replaceLayer)addTo(dest,latest)
+        if(!replaceLayer){
+          fitBand(latest,destination)
+          dest.layers.push(latest)
+        }
       }
     })
-    selected[state.faces.indexOf(dest)]=latest.id
-    if(dest===face()){revealSide();faceUI()}
+    if(surfaces().includes(dest))selected[surfaces().indexOf(dest)]=latest.id
+    if(latest.band&&surfaces().includes(dest))showBand(surfaces().indexOf(dest),latest)
+    else if(dest===face()){revealSide();faceUI()}
   }finally{
     uploading--;$('uploadStatus').hidden=!uploading
   }
@@ -267,21 +300,23 @@ for(const id of ['file','replacement'])$(id).onchange=e=>{
   const files=[...e.target.files];e.target.value=''
   addPictures(files,id==='replacement'?currentLayer():null)
 }
-function receive(files){
+function receive(files,destination=null){
   if(!files.length||dialog.open)return
   if(stage.classList.contains('full'))expand()
-  selectTab('design');addPictures(files)
+  selectTab('design');addPictures(files,null,destination)
 }
-document.addEventListener('paste',e=>{
+listen(document,'paste',e=>{
   if(dialog.open||!e.clipboardData.files.length)return
   e.preventDefault();receive([...e.clipboardData.files])
 })
-document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()})
-document.addEventListener('drop',e=>{
+listen(document,'dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()})
+listen(document,'drop',e=>{
   if(!e.dataTransfer.files.length)return
-  e.preventDefault();receive([...e.dataTransfer.files])
+  e.preventDefault()
+  const panel=e.target===canvas?panelAt(point(e)):null
+  receive([...e.dataTransfer.files],panel&&!panel.inside&&panel.i>=0?panel.i:null)
 })
-document.addEventListener('keydown',e=>{
+listen(document,'keydown',e=>{
   if(dialog.open||tab!=='design'||!currentLayer()||e.target.matches('input,textarea,select'))return
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('remove').click()}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();$('duplicate').click()}

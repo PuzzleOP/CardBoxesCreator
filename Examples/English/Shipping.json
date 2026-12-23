@@ -1,0 +1,161 @@
+{
+  "kutija": 2,
+  "design": {
+    "title": "Example · Shipping",
+    "id": "EECA0003",
+    "version": 1,
+    "model": 0,
+    "dims": [
+      400,
+      300,
+      160
+    ],
+    "qty": 250,
+    "base": "#d9b085",
+    "scene": "#f3f5f8",
+    "faces": [
+      {
+        "bg": null,
+        "ink": "#254439",
+        "message": "CLAY",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 66
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#254439",
+        "message": "Handmade",
+        "text": {
+          "x": 50,
+          "y": 45,
+          "size": 72
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": "#254439",
+        "ink": "#ffefe0",
+        "message": "Fragile",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      }
+    ],
+    "board": 0,
+    "delivery": 1,
+    "questions": [
+      [
+        "2.4 kg",
+        "Dividers and protective paper. Packed dimensions are 380 × 280 × 145 mm.",
+        "Courier delivery. Parcels may be stacked."
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        ""
+      ]
+    ],
+    "product": "Ceramic mugs in protective wrapping",
+    "printing": "One ink on the lid and two sides.",
+    "town": "Skopje",
+    "date": "",
+    "reference": "",
+    "notes": "Is there a stock box with a suitable weight rating? Please check the dimensions with the padding."
+  }
+}

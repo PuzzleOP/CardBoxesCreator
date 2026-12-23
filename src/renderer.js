@@ -1,11 +1,12 @@
 // Orthographic projection. Every face owns a right/down coordinate frame, even
 // on the underside. The camera never changes the stored face coordinates.
 const frames=[
- ['Капак',90,0,0,1,2],['Дно',-90,0,0,1,2],
- ['Предна',0,0,0,2,1],['Задна',0,180,0,2,1],
- ['Лева',0,-90,1,2,0],['Десна',0,90,1,2,0]
+ [T('Капак'),90,0,0,1,2],[T('Дно'),-90,0,0,1,2],
+ [T('Предна'),0,0,0,2,1],[T('Задна'),0,180,0,2,1],
+ [T('Лева'),0,-90,1,2,0],[T('Десна'),0,90,1,2,0]
 ].map(([name,rx,ry,u,v,depth])=>({name,u,v,depth,frame:new DOMMatrix().rotate(rx,ry,0)}))
-const canvas=$('viewport'), ctx=canvas.getContext('2d'), stage=$('stage')
+const canvas=$('viewport'),stage=$('stage')
+let ctx=canvas.getContext('2d')
 // A fixed world-up orbit is computed from absolute angles. A pointer path
 // that returns to its origin returns to exactly the same camera.
 const views=[[-90,0],[90,0],[0,0],[0,180],[0,90],[0,-90]]
@@ -17,7 +18,7 @@ function redraw(){
 }
 function invalidate(side){
   if(side===undefined)artCache.forEach(cache=>{cache.dirty=true})
-  else if(artCache[side])artCache[side].dirty=true
+  else for(const key of [side,side+6])if(artCache[key])artCache[key].dirty=true
   redraw()
 }
 function saveOrbit(){
@@ -36,8 +37,13 @@ function restoreOrbit(){
   setFlat(false)
 }
 function resetZoom(){zoom=100;pan={x:0,y:0}}
-function home(){stopAssembly();orbit=defaultOrbit();flat=false;direct=-1;resetZoom();viewUI();redraw()}
+function home(){
+  stopSpin();stopAssembly();orbit=defaultOrbit();flat=false;direct=-1;resetZoom()
+  if(inside)toggleLid()
+  viewUI();redraw()
+}
 function setFlat(next){
+  stopSpin()
   if(next)flatSide=active
   if(net){
     if(!next){leaveSheet();return}
@@ -50,10 +56,14 @@ function setFlat(next){
   }else{
     zoom=orbit.zoom;pan={x:orbit.x,y:orbit.y};direct=orbit.direct
   }
-  flat=next;viewUI();redraw()
+  flat=next
+  if(!flat&&inside&&!opened)toggleLid()
+  viewUI();redraw()
 }
 function frontOn(i,closeBox=false){
+  stopSpin()
   active=i
+  if(inside&&!net&&!flat)setFlat(true)
   if(flat){flatSide=i;resetZoom()}
   else if(!net){
     if(closeBox||!opened)stopAssembly()
@@ -76,16 +86,17 @@ function magnify(value){
   redraw()
 }
 function viewUI(){
+  studioViewUI()
   pressed($('volume'),!flat&&!net);pressed($('flat'),flat);pressed($('net'),net)
   $('openBox').hidden=flat||net
   pressed($('openBox'),opened)
-  $('openBox').querySelector('span').textContent=opened?'Затвори':'Отвори'
+  $('openBox').querySelector('span').textContent=opened?T('Затвори'):T('Отвори')
   $('netNote').style.visibility=net?'visible':'hidden'
   $('netNote').hidden=false
   $('sides').style.visibility=net?'hidden':'visible'
-  $('editFlat').replaceChildren(icon(flat?'cube':'flat'),flat?'3D приказ':'Рамен приказ')
+  $('editFlat').replaceChildren(icon(flat?'cube':'flat'),flat?T('3D приказ'):T('Рамен приказ'))
   Array.from($('sides').children).forEach((b,i)=>pressed(b,i===(flat?flatSide:direct)))
-  $('guide').textContent=net?'Приближен расклоп. Фабриката го потврдува кројот пред печатење.':flat?'Повлечи за да поместиш текст или слика':'Влечи дизајн меѓу страните или празен дел за вртење.'
+  $('guide').textContent=net?T('Приближен расклоп. Фабриката го потврдува кројот пред печатење.'):flat?T('Повлечи за да поместиш текст или слика'):T('Влечи дизајн меѓу страните или празен дел за вртење.')
 }
 const fiber=(()=>{
   const tile=el('canvas');tile.width=tile.height=192
@@ -106,9 +117,9 @@ function logoSource(key){
   const w=img.width,h=img.height
   return key==='sun'?[img,318,8,825,760]:[img,0,0,w,h]
 }
-// X and Y are percentages of the room left after projecting a rotated
-// layer. This also preserves the placements of the original single-layer files.
-function layout(c,l,w,h){
+// Normal editing uses a panel-relative centre and a scale shared by all
+// faces. Panel fitting is only needed when placing or importing artwork.
+function layout(c,l,w,h,panelFit=false){
   const pic=l.kind==='image'?logoSource(l.image):null
   let font,lines,iw,ih
   if(l.kind==='text'){
@@ -117,21 +128,54 @@ function layout(c,l,w,h){
     c.font=font;lines=l.message.split('\n')
     iw=lines.reduce((max,line)=>Math.max(max,c.measureText(line).width),1)
     ih=120*lines.length
+  }else if(l.kind==='shape'){
+    iw=l.aspect;ih=100
+  }else if(l.kind==='barcode'){
+    iw=115;ih=76
   }else{
     if(!pic)return null
     iw=pic[3];ih=pic[4]
   }
-  const angle=l.rotation*Math.PI/180,co=Math.abs(Math.cos(angle)),sn=Math.abs(Math.sin(angle))
-  const factor=.96*l.size/100*(l.wrap?Math.hypot(...state.dims)/Math.max(iw,ih):
-    Math.min(w/(iw*co+ih*sn),h/(iw*sn+ih*co)))
-  const width=iw*factor,height=ih*factor
-  const dx=l.wrap?w:w-width*co-height*sn,dy=l.wrap?h:h-height*co-width*sn
-  return {x:w/2+dx*(l.x-50)/100,y:h/2+dy*(l.y-50)/100,width,height,dx,dy,angle,iw,ih,factor,font,lines,pic}
+  const angle=l.rotation*Math.PI/180
+  const stretch=l.stretch&&['image','shape'].includes(l.kind)
+  if(stretch){
+    const ref=panelFit?{w,h}:faceSize(l.stretchFace)
+    iw=ref.w;ih=ref.h
+  }
+  let x=w*l.x/100,y=h*l.y/100
+  let factor=l.size/100
+  if(panelFit){
+    const co=Math.abs(Math.cos(angle)),sn=Math.abs(Math.sin(angle))
+    const bw=iw*co+ih*sn,bh=iw*sn+ih*co
+    factor*=(stretch?1:.96)*Math.min(w/bw,h/bh)
+    x=w/2+(w-bw*factor)*(l.x-50)/100
+    y=h/2+(h-bh*factor)*(l.y-50)/100
+  }else if(!stretch)factor*=.96*Math.hypot(...state.dims)/Math.max(iw,ih)
+  return {x,y,width:iw*factor,height:ih*factor,angle,iw,ih,factor,font,lines,pic}
+}
+// Convert the old fit and remaining-space offsets once. Use the incoming
+// dimensions during import, even when a different box is open.
+function fitToPanel(l,i,dims=state.dims){
+  const {w,h}=faceSize(i,dims)
+  const g=layout(ctx,l,w,h,true)
+  if(g)place(l,g.x,g.y,w,h)
+  if(l.stretch){
+    // Keep the original panel's aspect ratio when crossing a narrower face.
+    l.stretchFace=i
+    l.size=100*g.factor
+  }else{
+    delete l.stretchFace
+    const length=g?Math.max(g.width,g.height):.96*w*l.size/100
+    l.size=100*length/(.96*Math.hypot(...dims))
+  }
+  l.wrap=true
 }
 function artwork(c,l,g){
   const {x,y,width,height,angle,iw,ih,factor,font,lines,pic}=g
   c.save();c.globalAlpha=l.opacity/100
+  if(l.band){drawBand(c,l,g);c.restore();return}
   c.translate(x,y);c.rotate(angle);c.translate(-width/2,-height/2)
+  if(l.flip){c.translate(width,0);c.scale(-1,1)}
   if(l.kind==='text'){
     c.scale(factor,factor);c.font=font;c.textAlign=l.align
     c.fillStyle=c.strokeStyle=l.ink;c.textBaseline='middle';c.lineWidth=2;c.lineJoin='round'
@@ -141,31 +185,34 @@ function artwork(c,l,g){
       c.fillText(line,offset,60+120*index)
     })
   }else{
-    if(l.image==='sun'){
+    if(l.kind==='shape')drawShape(c,l,width,height)
+    else if(l.kind==='barcode')drawBarcode(c,l,width,height)
+    else if(l.image==='sun'){
       c.beginPath()
       for(const [u,v] of [[.17,0],[.87,0],[1,.32],[1,.72],[.86,.91],[.73,1],[.26,1],[.054,.84],[0,.74],[0,.39],[.112,.227]]){
         c.lineTo(u*width,v*height)
       }
       c.closePath();c.clip()
     }
-    c.drawImage(...pic,0,0,width,height)
+    if(pic)c.drawImage(...pic,0,0,width,height)
   }
   c.restore()
 }
-function paintSurface(c,i,w,h,matrix){
-  const f=state.faces[i]
-  c.fillStyle=f.bg||state.base;c.fillRect(0,0,w,h)
+function paintSurface(c,i,w,h,matrix,reverse=inside){
+  const f=surfaces(reverse)[i]
+  c.fillStyle=f.bg||baseColor(reverse);c.fillRect(0,0,w,h)
   if(f.checks){
     const unit=Math.min(h*.095,w/34),count=Math.ceil(w/unit),size=w/count
     c.fillStyle=f.ink
     for(let j=0;j<count;j++)c.fillRect(j*size,h*.91-size*(j%2+1),size+.24,size+.1)
   }
-  const list=printLayers(c,i),size=faceSize(i)
+  const list=printLayers(c,i,reverse),size=faceSize(i)
   c.save();c.scale(w/size.w,h/size.h)
   c.beginPath();c.rect(0,0,size.w,size.h);c.clip()
-  for(const {layer,g,map:m} of list){
+  for(const {layer,g,map:m,pieces} of list){
     c.save();c.transform(m.a,m.b,m.c,m.d,m.e,m.f)
-    artwork(c,layer,g)
+    if(pieces)for(const piece of pieces)artwork(c,layer,piece)
+    else artwork(c,layer,g)
     c.restore()
   }
   c.restore()
@@ -174,33 +221,39 @@ function paintSurface(c,i,w,h,matrix){
 }
 // Bake each printed face once per change, then project the texture as a
 // single image while orbiting, independent of the number of layers.
-function texturedFace(i,w,h,a,clip=null){
-  let cache=artCache[i]
+function texturedFace(i,w,h,a,clip=null,reverse=false){
+  const key=i+(reverse?6:0)
+  let cache=artCache[key]
   const longest=Math.max(w,h)
   if(!cache||Math.abs(cache.aspect-w/h)>.00001||
     !motion&&Math.max(cache.surface.width,cache.surface.height)<Math.min(1920,longest*ratio*.85)){
     const surface=el('canvas')
     const k=Math.min(1920/longest,ratio*1.35)
     surface.width=Math.max(1,Math.round(w*k));surface.height=Math.max(1,Math.round(h*k))
-    cache=artCache[i]={surface,dirty:true,aspect:w/h}
+    cache=artCache[key]={surface,dirty:true,aspect:w/h}
   }
   const {surface}=cache
   if(cache.dirty){
-    cache.list=paintSurface(surface.getContext('2d'),i,surface.width,surface.height)
+    cache.list=paintSurface(surface.getContext('2d'),i,surface.width,surface.height,null,reverse)
     cache.dirty=false
   }
   const {list}=cache
   ctx.drawImage(surface,0,0,w,h)
+  if(inside!==reverse){
+    const matrix=a.scale(w/faceSize(i).w,h/faceSize(i).h)
+    panels.push({i,...faceSize(i),matrix,inverse:matrix.inverse(),inside:true,clip,reverse})
+    return
+  }
   addTargets(list,i,a.scale(w/surface.width,h/surface.height),surface.width,surface.height,clip)
 }
 // Project the outline through the same layer-to-canvas mapping as the
 // printed face. Draw the controls in screen pixels, even on tilted faces.
 function drawSelection(){
-  if(tab!=='design')return
+  if(tab!=='design'||cleanRender)return
   const layer=currentLayer()
   const pieces=targets.filter(item=>item.layer===layer)
   if(!pieces.length)return
-  const main=pieces.find(t=>t.panel.i===active&&containsPoint(t.panel,t.g))||
+  const main=layer.band?mainBandTarget(pieces):pieces.find(t=>t.panel.i===active&&containsPoint(t.panel,t.g))||
     pieces.find(t=>t.panel.i===active)||pieces[0]
   for(const t of pieces)if(t!==main)drawPiece(t,false)
   drawPiece(main,true)
@@ -237,7 +290,8 @@ function drawPiece(t,primary){
   for(const p of corners)ctx.lineTo(p.x,p.y)
   ctx.closePath()
   outline();ctx.restore()
-  if(primary){
+  const rotateHandle=primary&&(!t.layer.band||inside(top))
+  if(rotateHandle){
     let anchor=top
     if(!inside(top)){
       const v=top.matrixTransform(panel.inverse)
@@ -246,10 +300,10 @@ function drawPiece(t,primary){
     }
     ctx.beginPath();ctx.moveTo(anchor.x,anchor.y);ctx.lineTo(knob.x,knob.y);outline()
   }
-  function handle(p,action){
+  function handle(p,action,resize){
     const rotate=action==='rotate'
     const x=p.x,y=p.y
-    grips.push({x,y,action,t,center})
+    grips.push({x,y,action,t,center,resize})
     ctx.beginPath();ctx.arc(x,y,rotate?10:5.5,0,Math.PI*2)
     ctx.fillStyle=rotate?accent:'white';ctx.fill()
     ctx.lineWidth=1.6;ctx.strokeStyle=rotate?'white':accent;ctx.stroke()
@@ -259,6 +313,11 @@ function drawPiece(t,primary){
       ctx.lineTo(x+3.6,y-6);ctx.moveTo(x+3.6,y-3);ctx.lineTo(x+.7,y-3)
       ctx.stroke()
     }
+  }
+  if(t.layer.kind==='image'){
+    drawBandHandles(t,primary,corners,boundary,handle)
+    if(rotateHandle)handle(knob,'rotate')
+    ctx.restore();return
   }
   // Keep a central grab area for very small layers. Pull overlapping
   // handles outside the outline, keeping them on their original rays.
@@ -365,7 +424,13 @@ function exterior(i,m,w,h,a,clip=null){
   const shade=clamp(.108+.146*m.m32+.048*m.m31-.079*m.m33,-.09,.31)
   ctx.fillStyle=shade<0?'rgba(255,245,210,'+(-shade)+')':'rgba(118,48,0,'+shade+')'
   ctx.fillRect(0,0,w,h)
-  ctx.globalAlpha=.72;ctx.fillStyle=ctx.createPattern(fiber,'repeat');ctx.fillRect(0,0,w,h);ctx.globalAlpha=1
+  ctx.globalAlpha=[.72,.45,.25,.16][state.spec.finish];ctx.fillStyle=ctx.createPattern(fiber,'repeat');ctx.fillRect(0,0,w,h);ctx.globalAlpha=1
+  if(state.spec.finish===2){
+    const gleam=ctx.createLinearGradient(0,0,w,h),mid=.5+m.m31*.26
+    gleam.addColorStop(mid-.2,'#ffffff00');gleam.addColorStop(mid,'#ffffff54');gleam.addColorStop(mid+.2,'#ffffff00')
+    ctx.fillStyle=gleam;ctx.fillRect(0,0,w,h)
+  }
+  windowPreview(i,w,h)
   construction(ctx,i,w,h,!!clip)
 }
 function shadow(cx,cy,scale,bw,bh,opacity=1){
@@ -395,7 +460,13 @@ function shadow(cx,cy,scale,bw,bh,opacity=1){
   ctx.restore()
 }
 let ratio
+let cleanRender=false
 function draw(){
+  if(spinning&&!flat&&!net&&!dialog.open&&!document.hidden){
+    const now=performance.now()
+    orbit.yaw=(orbit.yaw+Math.min(60,now-lastSpin)*.035)%360;lastSpin=now
+    redraw()
+  }
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
   ratio=Math.min(2.5,Math.max(devicePixelRatio,1.75))
@@ -404,7 +475,7 @@ function draw(){
   }
   ctx.setTransform(ratio,0,0,ratio,0,0)
   ctx.clearRect(0,0,w,h);targets=[];panels=[];grips=[]
-  advancePose()
+  if(!cleanRender)advancePose()
   camera=new DOMMatrix().rotate(orbit.pitch,0,0).rotate(0,orbit.yaw,0)
   clearTimeout(viewTimer);viewTimer=setTimeout(saveOrbit,100)
   stage.style.backgroundColor=state.scene
@@ -412,7 +483,7 @@ function draw(){
   const [a,b,c]=state.dims,m=camera,f=frames[flat?flatSide:active]
   const bw=flat?state.dims[f.u]:Math.abs(m.m11)*a+Math.abs(m.m21)*c+Math.abs(m.m31)*b
   const bh=flat?state.dims[f.v]:Math.abs(m.m12)*a+Math.abs(m.m22)*c+Math.abs(m.m32)*b
-  const top=$('mode').offsetTop+$('mode').offsetHeight, bottom=blend($('sides').offsetTop,$('netNote').offsetTop,pose.sheet)
+  const top=$('mode').offsetTop+$('mode').offsetHeight+(w<560?32:0), bottom=blend($('sides').offsetTop,$('netNote').offsetTop,pose.sheet)
   const pad=Math.min(h*.056,50),mobile=w<=550
   const fitWidth=mobile?Math.min(w-98,w*.78):w*(flat?.90:.775)
   // The diagonal bounds every angle. Never refit to the changing silhouette.
@@ -421,7 +492,7 @@ function draw(){
   const fit=flat?Math.min(fitWidth/bw,available/bh):Math.min(mobile?fitWidth:w*.88,available)/diagonal
   if(!flat&&(motion||pose.lid||pose.sheet)){
     drawAssembly(w,top,bottom,available,mobile?fitWidth:w*.88,fit)
-    if(!motion)drawSelection()
+    if(!cleanRender){if(!motion)drawSelection();viewExtras()}
     return
   }
   const scale=Math.max(.0001,fit)*zoom/100
@@ -437,13 +508,14 @@ function draw(){
     const matrix=new DOMMatrix().translate(cx-ww/2,cy-hh/2)
     ctx.save();ctx.translate(matrix.e,matrix.f)
     ctx.shadowColor='#151a2329';ctx.shadowBlur=22;ctx.shadowOffsetY=7
-    ctx.fillStyle=state.faces[flatSide].bg||state.base;ctx.fillRect(0,0,ww,hh);ctx.shadowColor='transparent'
+    ctx.fillStyle=surfaces()[flatSide].bg||baseColor();ctx.fillRect(0,0,ww,hh);ctx.shadowColor='transparent'
     ctx.beginPath();ctx.rect(0,0,ww,hh);ctx.clip()
     paintSurface(ctx,flatSide,ww,hh,matrix)
     faceDivisions(flatSide,ww,hh)
+    if(!cleanRender&&guides)guideRect(ctx,flatSide,ww,hh)
     ctx.restore()
   }
-  drawSelection()
+  if(!cleanRender){drawSelection();viewExtras()}
 }
 const pointers=new Map()
 let drag,pinch
@@ -483,18 +555,19 @@ function selectArt(i,l){
 // into a synthetic click on the controls or leave the text keyboard open.
 canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
 canvas.onpointerdown=e=>{
-  if(e.button!==0||motion)return
+  if(e.button!==0&&e.button!==2||motion)return
+  stopSpin()
   canvas.focus({preventScroll:true})
   const p=point(e)
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,p)
   if(pointers.size>1){highlightTile(null);pinch={start:distance(),zoom};drag=null;endGroup();return}
-  drag={id:e.pointerId,start:p,pan:e.shiftKey||flat||net||e.altKey,origin:{...pan},pitch:orbit.pitch,yaw:orbit.yaw}
+  drag={id:e.pointerId,start:p,pan:e.button===2||spaceHeld||e.shiftKey||flat||net||e.altKey,origin:{...pan},pitch:orbit.pitch,yaw:orbit.yaw}
   const over=hit(p)
   // On a narrow, foreshortened strip the touch padding on a resize
   // handle can cover most of the artwork. Reserve its interior for moving.
   const grip=gripAt(p,e.pointerType==='touch'&&!over)
-  if(e.altKey||e.shiftKey&&grip?.action!=='rotate')return
+  if(e.button===2||spaceHeld||e.altKey||e.shiftKey&&grip?.action!=='rotate')return
   const t=grip?.t||over
   if(!t){canvas.style.cursor='grabbing';return}
   // Keep the original grab point and dimensions for the entire gesture.
@@ -502,16 +575,25 @@ canvas.onpointerdown=e=>{
   const dx=q.x-t.g.x,dy=q.y-t.g.y
   const radius=Math.hypot(p.x-t.project.e,p.y-t.project.f)
   Object.assign(drag,{t,lastPanel:t.panel,action:grip?.action||'move',dx,dy,radius,size:t.layer.size,rotation:t.layer.rotation})
+  drag.resize=grip?.resize
+  if(t.layer.band){
+    drag.band={x:t.layer.x,y:t.layer.y,span:t.layer.span,natural:t.layer.natural}
+    bandFocus={id:t.layer.id,wall:t.panel.i}
+  }
   endGroup()
   selectArt(t.i,t.layer)
   canvas.style.cursor=grip?gripCursor(grip):'move'
 }
-function place(l,g,x,y,w,h){
-  l.x=clamp(50+100*(x-w/2)/g.dx,0,100)
-  l.y=clamp(50+100*(y-h/2)/g.dy,0,100)
+function place(l,x,y,w,h){
+  l.x=clamp(100*x/w,0,100)
+  l.y=clamp(100*y/h,0,100)
 }
 function gripCursor(grip){
   if(grip.action==='rotate')return 'crosshair'
+  if(grip.resize){
+    const {sx,sy}=grip.resize
+    return !sx?'ns-resize':!sy?'ew-resize':sx===sy?'nwse-resize':'nesw-resize'
+  }
   const angle=Math.atan2(grip.y-grip.center.y,grip.x-grip.center.x)
   return ['ew-resize','nwse-resize','ns-resize','nesw-resize'][(Math.round(angle*4/Math.PI)+4)%4]
 }
@@ -533,12 +615,18 @@ canvas.onpointermove=e=>{
   if(!drag.moved&&Math.hypot(deltaX,deltaY)<3)return
   drag.moved=true
   if(t){
-    const {layer:l,w,h,g}=t
+    const {layer:l,g}=t
     if(!face().layers.includes(l))return
+    if(!l.band&&l.kind==='image'&&drag.action!=='rotate'){
+      change('drag'+l.id,()=>makeBand(l,t.i))
+      drag.band={x:l.x,y:l.y,span:l.span,natural:l.natural}
+      faceUI()
+    }
+    if(drag.resize){resizeBand(p);return}
     if(drag.action==='move'){
       const tile=tileUnder(e)
       highlightTile(tile)
-      if(!tile){moveAcross(p);sliderUI()}
+      if(!tile){if(l.band)dragBand(p);else{moveAcross(p);sliderUI()}}
       return
     }
     const local=p.matrixTransform(t.inverse)
@@ -553,12 +641,8 @@ canvas.onpointermove=e=>{
         let angle=drag.rotation+(Math.atan2(y,x)-Math.atan2(dy,dx))*180/Math.PI
         if(e.shiftKey)angle=Math.round(angle/15)*15
         l.rotation=Math.round((angle+540)%360-180)
-        // Size is stored relative to the maximum at the current angle.
-        // Preserve the physical dimensions until an edge limits the fit.
-        l.size=fitArtwork(l,g.factor,w,h)
       }
-      place(l,layout(ctx,l,w,h),g.x,g.y,w,h)
-    },l.wrap?undefined:t.i)
+    })
     sliderUI()
   }else if(drag.pan){
     pan.x=drag.origin.x+deltaX;pan.y=drag.origin.y+deltaY;redraw()
@@ -576,7 +660,8 @@ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     }
     if(e.type==='pointerup'&&!drag.moved&&(!drag.pan||net)&&!flat&&!drag.t){
       const panel=panelAt(drag.start)
-      if(panel&&!panel.inside)selectArt(panel.i)
+      if(panel?.inside&&panel.i>=0){switchSurface(panel.reverse,false);selectArt(panel.i)}
+      else if(panel&&!panel.inside)selectArt(panel.i)
     }
     drag=null;endGroup();saveOrbit()
   }
@@ -592,7 +677,9 @@ canvas.onkeydown=e=>{
   if((flat||net)&&tab==='design'&&l&&!e.altKey){
     change('nudge'+l.id,()=>{
       const n=e.shiftKey?1:.1
-      l.x=clamp(l.x+step[1]*n,0,100);l.y=clamp(l.y-step[0]*n,0,100)
+      l.x=l.band&&active>=2?circular(l.x+step[1]*n,100):clamp(l.x+step[1]*n,0,100)
+      l.y=clamp(l.y-step[0]*n,0,100)
+      if(l.band)l.hinge=0
     })
     sliderUI()
   }else if(flat||net||e.shiftKey){pan.x+=step[1]*2;pan.y-=step[0]*2;redraw()}

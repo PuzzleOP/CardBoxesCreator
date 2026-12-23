@@ -1,0 +1,161 @@
+{
+  "kutija": 2,
+  "design": {
+    "title": "Example · Cake",
+    "id": "EECA0001",
+    "version": 1,
+    "model": 2,
+    "dims": [
+      300,
+      300,
+      210
+    ],
+    "qty": 100,
+    "base": "#fce6db",
+    "scene": "#f3f5f8",
+    "faces": [
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "sonne",
+        "filename": "Sonne.png",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#762d30",
+        "message": "Keep cool",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 81
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      },
+      {
+        "bg": null,
+        "ink": "#202021",
+        "message": "",
+        "text": {
+          "x": 50,
+          "y": 50,
+          "size": 60
+        },
+        "logo": {
+          "x": 50,
+          "y": 50,
+          "size": 65
+        },
+        "image": "",
+        "filename": "",
+        "checks": false
+      }
+    ],
+    "board": 0,
+    "delivery": 1,
+    "questions": [
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "Round cake board, Ø 280 mm",
+        "195 mm including the base",
+        "No window or handle. The cake sits on a board."
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        ""
+      ]
+    ],
+    "product": "Decorated cake",
+    "printing": "Logo on the lid and a message on the front.",
+    "town": "Bitola",
+    "date": "",
+    "reference": "",
+    "notes": "Will 15 mm above the decorations be enough during transport? Please check the space around the base too."
+  }
+}

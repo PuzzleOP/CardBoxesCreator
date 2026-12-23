@@ -2,7 +2,8 @@
 // on one of the six logical faces. A carton seam divides a single print
 // between two moving flaps, and a gift lid takes its band of side artwork.
 const progress=(v,lo,hi)=>smooth(clamp((v-lo)/(hi-lo),0,1))
-const rimDepth=()=>Math.min(state.dims[2]*.31,state.dims[0]*.23,state.dims[1]*.28)
+const tabFactor=()=>state.spec.tabScale/100
+const rimDepth=()=>tabFactor()*Math.min(state.dims[2]*.31,state.dims[0]*.23,state.dims[1]*.28)
 function parts3D(view,lid,sheet){
   const [a,b,h]=state.dims,kind=structure(),all=[]
   const I=new DOMMatrix(),walls=[2,3,4,5]
@@ -44,7 +45,7 @@ function parts3D(view,lid,sheet){
       4:facePanel(4,bend(-a/2,b/2,90),null,{folds:'tb'}),
       5:facePanel(5,right,null,{folds:'tbr'})
     }
-    flap(body[3],'r',Math.min(22,a*.12,b*.15),90*(1-fan),{clear:clearance,taper:.36,tag:'glue'})
+    flap(body[3],'r',tabFactor()*Math.min(22,a*.12,b*.15),90*(1-fan),{clear:clearance,taper:.36,tag:'glue'})
     const release=progress(sheet,0,.52)
     const hingeAt=(wall,top,deg)=>{
       const y=top?-h/2:h/2
@@ -66,7 +67,7 @@ function parts3D(view,lid,sheet){
           const rect=across?[0,start,a,length]:[start,0,length,b]
           const open=top?(near?122:136)*progress(lid,near?0:.05,near?.53:.59):0
           const pivot=hingeAt(wall,top,blend(open,90,release))
-          facePanel(i,pivot,rect,{label:(top?'Горе':'Долу')+' · '+frames[wall].name.toLowerCase()})
+          facePanel(i,pivot,rect,{label:(top?T('Горе'):T('Долу'))+' · '+frames[wall].name.toLowerCase()})
         }
         for(const wall of short){
           const open=top?149*progress(lid,.44,.99):0
@@ -75,14 +76,14 @@ function parts3D(view,lid,sheet){
         }
       }
     }else{
-      // Reverse tuck-end carton. The top and bottom tongues close on
-      // opposite walls, with the small flaps underneath each end.
-      body[2].folds='blr';body[3].folds='t'
+      // Both tuck styles keep the small flaps beneath the closing tongues.
+      const straight=state.spec.straightTuck
+      body[2].folds=straight?'lr':'blr';body[3].folds=straight?'tb':'t'
       for(const i of [0,1]){
         const top=i===0
         const angle=blend(top?115*progress(lid,.10,.79):0,90,release)
-        const cover=facePanel(i,hingeAt(top?3:2,top,angle))
-        flap(cover,'b',Math.min(a*.16,h*.35,b*.3),
+        const cover=facePanel(i,hingeAt(top||straight?3:2,top,angle))
+        flap(cover,!top&&straight?'t':'b',tabFactor()*Math.min(a*.16,h*.35,b*.3),
           90*(1-(top?progress(lid,0,.38):release)),{taper:.21,tag:'tuck'})
         for(const j of [4,5]){
           const open=top?127*progress(lid,.47,1):0
@@ -116,7 +117,7 @@ function parts3D(view,lid,sheet){
         body[i]={i,m,w:width,h}
       }else body[i]=facePanel(i,joints[i])
     }
-    const tabs=Math.min(h*.49,a*.19,b*.24)
+    const tabs=tabFactor()*Math.min(h*.49,a*.19,b*.24)
     if(gift){
       for(const i of [2,3])tabPair(body[i],tabs,90*(1-progress(sheet,0,.74)))
       liftOff(fold)
@@ -125,7 +126,7 @@ function parts3D(view,lid,sheet){
     const swing=(cake?118:109)*progress(lid,.02,cake?.63:1)
     const cover=facePanel(0,back.multiply(hinge(0,-h/2,-b/2,blend(swing,90,fold))),null,{folds:'t'})
     const tongue=blend(90,cake?10:38,progress(lid,0,.5))*(1-fold)
-    flap(cover,'b',Math.min(h*.8,b*.19,a*.18),tongue,{taper:.34,tag:'tuck'})
+    flap(cover,'b',tabFactor()*Math.min(h*.8,b*.19,a*.18),tongue,{taper:.34,tag:'tuck'})
     tabPair(body[2],tabs,90*(1-Math.max(progress(sheet,0,.73),cake?progress(lid,.54,.88):0)))
     tabPair(body[3],tabs,90*(1-progress(sheet,0,.73)))
     for(const i of [4,5]){

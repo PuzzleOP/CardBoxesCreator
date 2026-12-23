@@ -47,8 +47,7 @@ canvas:active{cursor:grabbing}
 #mode svg{width:1.4em;height:1.4em}
 #openBox{top:calc(var(--edge) + var(--control) + 9px);left:var(--edge);padding:0 .95em;min-height:calc(var(--control) * .86);font-size:.89rem}
 #openBox svg{color:var(--accent)}
-#openBox[aria-pressed=true],#wrapRow:has(:checked){color:#b93400;background:#fff6ef;border-color:#ffb396}
-#wrapRow{border:1px solid var(--line);border-radius:8px;padding:.6em .82em;cursor:pointer;font-weight:600;font-size:.92rem}
+#openBox[aria-pressed=true]{color:#b93400;background:#fff6ef;border-color:#ffb396}
 #netNote{bottom:var(--edge);left:50%;transform:translateX(-50%);font-size:.8rem;color:#454954;display:flex;align-items:center;gap:10px;padding:.7em .95em;background:#ffffffed;border-radius:9px;white-space:nowrap;border:1px solid var(--line)}
 #netNote span{display:block;width:28px;border-top:1.6px dashed #43301a}
 #tools{top:var(--edge);right:var(--edge);gap:.9rem}
