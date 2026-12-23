@@ -186,9 +186,10 @@ async function validateProject(data,recover=false){
         check(['text','image','shape','barcode'].includes(entry.kind))
         const l=newLayer(entry.kind)
         copy(l,{wrap:false,flip:false,stretch:false,band:false,natural:false,span:100,hinge:-1,...entry});l.id=localId()
-        check([l.x,l.opacity].every(n=>Number.isFinite(n)&&n>=0&&n<=100))
+        check(Number.isFinite(l.opacity)&&l.opacity>=0&&l.opacity<=100)
         const extended=l.band&&l.hinge>=0
-        check(Number.isFinite(l.y)&&(extended&&i%6>=2?l.y>=-50&&l.y<=150:l.y>=0&&l.y<=100))
+        check(Number.isFinite(l.x)&&(extended&&i%6<2?l.x>=-50&&l.x<=150:l.x>=0&&l.x<=100))
+        check(Number.isFinite(l.y)&&(extended?l.y>=-50&&l.y<=150:l.y>=0&&l.y<=100))
         check(Number.isFinite(l.size)&&l.size>0&&(extended||l.size<=100)&&valid(l.rotation,-180,180))
         if(l.kind==='text'){
           check(color(l.ink)&&Object.hasOwn(fonts,l.font)&&['left','center','right'].includes(l.align))

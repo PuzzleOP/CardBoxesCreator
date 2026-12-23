@@ -178,6 +178,55 @@ test('one image extends over both horizontal folds with the opposite edge fixed'
   layer.hinge=-1
   assert.deepEqual(counts(),[0,0,1,1,1,1])
 })
+test('a drag around a corner keeps a single orientation and returns to the same print coordinates',()=>{
+  const code=read('src/band.js')
+  // Front, right and lid in a common unfolded plane, in millimetres.
+  class Translation{
+    constructor(x=0,y=0){this.x=x;this.y=y}
+    inverse(){return new Translation(-this.x,-this.y)}
+  }
+  class Point{
+    constructor(x,y,i){this.x=x;this.y=y;this.panel={i,inverse:new Translation()}}
+    matrixTransform(m){return new Point(this.x+m.x,this.y+m.y)}
+  }
+  const layer={kind:'image',band:true,natural:true,span:10,size:100,rotation:0,
+    x:100*(291-52)/1040,y:10,hinge:2}
+  const start=new Point(291,11,2)
+  const ctx={
+    state:{dims:[300,220,110]},inside:false,active:2,DOMPoint:Point,DOMMatrix:Translation,
+    faceSize:i=>({w:i<4?300:220,h:i<2?220:110}),logoSource:()=>[null,0,0,600,600],
+    overlaps:(g,m,w,h)=>Math.abs(g.x+m.x-w/2)<(w+g.width)/2&&Math.abs(g.y+m.y-h/2)<(h+g.height)/2,
+    seamMap:(i,j)=>{
+      assert.equal(i,2)
+      return new Translation(j===5?-300:0,j===0?220:0)
+    },
+    drag:{start,lastPanel:start.panel,t:{layer,i:2}},panelAt:p=>p.panel,
+    clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),change:(_,fn)=>fn(),sliderUI(){}
+  }
+  const api=vm.runInNewContext([
+    code.slice(0,code.indexOf('function drawBand')),
+    code.slice(code.indexOf('function foldAngle'),code.indexOf('strip.onpointerdown')),
+    '({dragBand,bandProjection})'
+  ].join('\n'),ctx)
+  const segments=()=>[2,5,0].map(i=>api.bandProjection(layer,2,i,false).pieces[0])
+  const initial=segments()
+  let previous=initial
+  for(const [i,x,y] of [[2,299,11],[5,1,11],[5,10,10],[5,10,5],[5,10,1],
+                        [0,299,210],[0,295,210],[0,290,210],[0,290,219],[2,290,1],[2,291,6],[2,291,11]]){
+    const crossing=i!==ctx.drag.lastPanel.i
+    api.dragBand(new Point(x,y,i))
+    const next=segments()
+    assert.equal(layer.hinge,2)
+    assert.equal(layer.rotation,0)
+    for(const [j,g] of next.entries()){
+      assert.equal(g.width,104)
+      assert.equal(g.height,104)
+      assert.ok(Math.hypot(g.x-previous[j].x,g.y-previous[j].y)<(crossing?3:10))
+    }
+    previous=next
+  }
+  for(const [j,g] of previous.entries())assert.ok(Math.hypot(g.x-initial[j].x,g.y-initial[j].y)<1e-8)
+})
 test('carton detection selects the supported wall strip and rejects ambiguous folds',()=>{
   const code=read('src/dielines.js')
   const detect=vm.runInNewContext(code.slice(code.indexOf('function creaseDimensions'),code.indexOf("$('dieFile').onchange"))+'\n;creaseDimensions',{check:ok=>assert.ok(ok)})

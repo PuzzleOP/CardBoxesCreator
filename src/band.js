@@ -159,7 +159,8 @@ function bandUI(l){
   ranges.size[0].parentElement.hidden=on&&l.natural
   ranges.y[0].parentElement.hidden=false
   for(const input of ranges.size)input.max=on?Math.ceil(100*unfoldedHeight()/faceSize(active).h):100
-  for(const input of ranges.y){input.min=wall?-50:0;input.max=wall?150:100}
+  for(const input of ranges.y){input.min=on?-50:0;input.max=on?150:100}
+  for(const input of ranges.x){input.min=on&&!wall?-50:0;input.max=on&&!wall?150:100}
   if(!on)return
   $('bandSettings').querySelector('b').textContent=wall?T('Страничен преглед'):frames[active].name
   $('bandStart').parentElement.hidden=$('bandNames').hidden=strip.hidden=$('bandFill').hidden=!wall
@@ -213,8 +214,7 @@ function bandDelta(p){
   const prev=drag.lastPanel
   if(over&&!over.inside&&over.i>=0)drag.lastPanel=over
   const dest=drag.lastPanel
-  // Unfold each crossed edge back into the image's original plane.
-  // The same transform keeps the grab point and the resize anchor fixed.
+  // Unfold the handle's path into the plane where resizing started.
   if(drag.foldMap||t.i<2||t.panel.i<2||dest.i<2){
     let map=drag.foldMap||t.map
     if(!drag.foldMap&&drag.wallShift)map=new DOMMatrix().translate(-drag.wallShift,0).multiply(map)
@@ -233,11 +233,9 @@ function bandDelta(p){
   let dx=offset+b.x-a.x
   // Keep the same direction when a handle passes the halfway point
   // around the box. A shortest-path delta would reverse the resize.
-  if(drag.resize){
-    const length=perimeter()
-    dx+=length*Math.round(((drag.previousDx??0)-dx)/length)
-    drag.previousDx=dx
-  }else if(t.panel.i!==dest.i)dx=circular(dx+perimeter()/2,perimeter())-perimeter()/2
+  const length=perimeter()
+  dx+=length*Math.round(((drag.previousDx??0)-dx)/length)
+  drag.previousDx=dx
   drag.wallShift=dx-b.x+a.x
   return {dx,dy:b.y-a.y}
 }
@@ -254,45 +252,107 @@ function capEdge(i,p){
     return alongX?x===Math.sign(dx):y===Math.sign(dy)
   })
 }
+// Keep the same unfolded face under a print while it covers a vertex.
+// Switching to the face under the cursor would turn one patch by 90°.
+function coversVertex(g,w,h,dx=0,dy=0){
+  const c=Math.cos(g.angle),s=Math.sin(g.angle)
+  for(const x of [-g.x-dx,w-g.x-dx])for(const y of [-g.y-dy,h-g.y-dy]){
+    if(Math.abs(x*c+y*s)<g.width/2&&Math.abs(y*c-x*s)<g.height/2)return true
+  }
+  return false
+}
+// The two neighbours are separated by a missing quadrant in the flat
+// layout. Both approaches to that cut must give the same pointer position.
+// Adjust only pointer travel near the cut, never the printed rectangle.
+function cornerPointer(p,w,h){
+  const sx=p.x>w/2?1:-1,sy=p.y>h/2?1:-1
+  const u=sx>0?p.x-w:-p.x,v=sy>0?p.y-h:-p.y
+  if(u+v<=0)return p
+  const reach=Math.min(Math.max(u,v),u>v?h/2:w/2)
+  const weight=clamp(1+Math.min(u,v)/reach,0,1)
+  const shift=weight*(u>v?u:-v)/2
+  return new DOMPoint(p.x-sx*shift,p.y+sy*shift)
+}
+function placeCap(l,x,y,w,h){
+  // A corner can still be covered when the centre is on a neighbour.
+  l.x=clamp(100*x/w,-50,150)
+  l.y=clamp(100*y/h,-50,150)
+}
 function dragBand(p){
-  const {dx,dy}=bandDelta(p)
-  const {t,foldMap,lastPanel,rotation}=drag,{layer:l,g}=t
-  let i=lastPanel.i,angle=rotation
-  let center=new DOMPoint(g.x+dx,g.y+dy)
-  if(foldMap){
-    center=center.matrixTransform(foldMap)
-    angle+=foldAngle(foldMap)
-  }else center.x-=drag.wallShift
-  // Transfer ownership only as the centre crosses a horizontal fold.
-  // The other half stays visible on the previous face.
-  const boxH=state.dims[2]
-  let hinge=i>=2?i:0
-  if(i<2){
-    const wall=capEdge(i,center)
-    if(wall!==undefined){
-      const edge=seamMap(i,wall)
-      center=center.matrixTransform(edge);angle+=foldAngle(edge)
-      i=hinge=wall
+  const {t,lastPanel:prev}=drag,{layer:l}=t
+  const over=panelAt(p)
+  const dest=over&&!over.inside&&over.i>=0?over:prev
+  const a=(drag.lastPointer||drag.start).matrixTransform(prev.inverse)
+  const b=p.matrixTransform(dest.inverse)
+  drag.lastPointer=p;drag.lastPanel=dest
+  const base=active<2?active:bandWall(l,active,inside)
+  const g=bandSegment(l,active,base,inside),{w,h}=faceSize(base)
+  if(base>=2&&g.x>(perimeter()+w)/2)g.x-=perimeter()
+  const from=seamMap(base,prev.i),to=seamMap(base,dest.i)
+  let i=base,angle=l.rotation,center
+  if(from&&to){
+    const start=a.matrixTransform(from.inverse()),end=b.matrixTransform(to.inverse())
+    const locked=coversVertex(g,w,h)
+    if(locked||coversVertex(g,w,h,end.x-start.x,end.y-start.y)){
+      const q=cornerPointer(start,w,h),r=cornerPointer(end,w,h)
+      if(coversVertex(g,w,h,r.x-q.x,r.y-q.y))center=new DOMPoint(g.x+r.x-q.x,g.y+r.y-q.y)
     }
-  }else if(center.y<0||center.y>boxH){
-    const cap=center.y<0?0:1,edge=seamMap(i,cap)
-    center=center.matrixTransform(edge);angle+=foldAngle(edge)
-    hinge=i;i=cap
+  }
+  const pinned=!!center
+  if(!pinned){
+    // Carry the exact grab offset to the next face, including when
+    // dragging a continuation whose owner is on the far side.
+    const via=l.hinge>=2?l.hinge:2
+    let before=new DOMPoint(g.x,g.y)
+    if(base>=2&&prev.i>=2){
+      before.x-=wallOffset(base,prev.i,inside)
+      before.x+=perimeter()*Math.round((a.x-before.x)/perimeter())
+    }else{
+      const map=from||seamMap(via,prev.i).multiply(seamMap(base,via))
+      before=before.matrixTransform(map)
+      angle+=foldAngle(map)
+    }
+    let edge=seamMap(prev.i,dest.i)
+    if(!edge&&prev.i<2)edge=seamMap(via,dest.i).multiply(seamMap(prev.i,via))
+    const dx=before.x-a.x,dy=before.y-a.y
+    center=new DOMPoint(b.x+dx,b.y+dy)
+    if(edge){
+      center=new DOMPoint(b.x+edge.a*dx+edge.c*dy,b.y+edge.b*dx+edge.d*dy)
+      angle+=foldAngle(edge)
+    }
+    i=dest.i
+  }
+  let hinge=i>=2?i:0
+  if(!pinned){
+    if(i<2){
+      const wall=capEdge(i,center)
+      if(wall!==undefined){
+        const edge=seamMap(i,wall)
+        center=center.matrixTransform(edge);angle+=foldAngle(edge)
+        i=hinge=wall
+      }
+    }else if(center.y<0||center.y>state.dims[2]){
+      const cap=center.y<0?0:1,edge=seamMap(i,cap)
+      center=center.matrixTransform(edge);angle+=foldAngle(edge)
+      hinge=i;i=cap
+    }
   }
   const owner=i<2?i:t.i>=2?t.i:i
   const changed=active!==owner
-  bandFocus={id:l.id,wall:lastPanel.i}
+  bandFocus={id:l.id,wall:pinned?base:dest.i}
   change('drag'+l.id,()=>{
     if(changed)moveLayer(l,owner)
     const {w,h}=faceSize(owner)
     l.hinge=hinge
     l.rotation=circular(angle+180,360)-180
-    l.size=100*g.height/h
-    if(owner<2)place(l,center.x,center.y,w,h)
-    else{
+    if(changed)l.size=100*g.height/h
+    if(owner<2){
+      if(pinned)placeCap(l,center.x,center.y,w,h)
+      else place(l,center.x,center.y,w,h)
+    }else{
       const start=wallOffset(owner,i,inside)+center.x-g.width/2
       l.x=circular(100*start/perimeter(),100)
-      l.y=clamp(50+100*(center.y-h/2)/Math.max(h,g.height),0,100)
+      l.y=clamp(50+100*(center.y-h/2)/Math.max(h,g.height),-50,150)
     }
   })
   if(changed){faceUI();viewUI()}else sliderUI()
@@ -407,10 +467,11 @@ function resizeBand(p){
     l.natural=band.natural&&!!(sx&&sy)
     l.span=Math.min(100,100*width/length)
     l.size=100*height/boxH
-    if(cap&&drag.lastPanel?.i>=2)l.hinge=drag.lastPanel.i
+    if(drag.cornerBase!==undefined)l.hinge=drag.cornerBase
+    else if(cap&&drag.lastPanel?.i>=2)l.hinge=drag.lastPanel.i
     else if(t.panel?.i>=2)l.hinge=t.panel.i
     else if(l.hinge<0)l.hinge=0
-    if(cap)place(l,g.x+x,y,state.dims[0],boxH)
+    if(cap)placeCap(l,g.x+x,y,state.dims[0],boxH)
     else{
       l.x=circular(band.x+100*((g.width-width)/2+x)/length,100)
       l.y=clamp(50+100*(y-boxH/2)/Math.max(height,boxH),-50,150)

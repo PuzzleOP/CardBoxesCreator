@@ -578,6 +578,10 @@ canvas.onpointerdown=e=>{
   drag.resize=grip?.resize
   if(t.layer.band){
     drag.band={x:t.layer.x,y:t.layer.y,span:t.layer.span,natural:t.layer.natural}
+    if(drag.resize&&t.i>=2){
+      const wall=bandWall(t.layer,t.i,inside),{w,h}=faceSize(wall)
+      if(bandPieces(t.layer,t.i,wall,inside).some(g=>coversVertex(g,w,h)))drag.cornerBase=wall
+    }
     bandFocus={id:t.layer.id,wall:t.panel.i}
   }
   endGroup()
@@ -677,9 +681,10 @@ canvas.onkeydown=e=>{
   if((flat||net)&&tab==='design'&&l&&!e.altKey){
     change('nudge'+l.id,()=>{
       const n=e.shiftKey?1:.1
-      l.x=l.band&&active>=2?circular(l.x+step[1]*n,100):clamp(l.x+step[1]*n,0,100)
-      l.y=clamp(l.y-step[0]*n,0,100)
-      if(l.band)l.hinge=0
+      const x=l.x+step[1]*n,y=l.y-step[0]*n
+      l.x=l.band&&active>=2?circular(x,100):l.band?clamp(x,-50,150):clamp(x,0,100)
+      l.y=l.band?clamp(y,-50,150):clamp(y,0,100)
+      if(l.band&&l.hinge<0)l.hinge=0
     })
     sliderUI()
   }else if(flat||net||e.shiftKey){pan.x+=step[1]*2;pan.y-=step[0]*2;redraw()}
